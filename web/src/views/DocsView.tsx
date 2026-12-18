@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api';
 import { go } from '../appState';
+import { t } from '../i18n';
 
 export function DocsView({ slug }: { slug?: string }) {
   const [list, setList] = useState<{ slug: string; title: string }[]>([]);
@@ -21,7 +22,7 @@ export function DocsView({ slug }: { slug?: string }) {
     <div className="main-inner">
       <div className="docs">
         <nav>
-          <div className="section-label">Guia KDP</div>
+          <div className="section-label">{t('KDP Guide')}</div>
           {list.map((d) => (
             <button key={d.slug} className={d.slug === slug ? 'on' : ''} onClick={() => go(`docs/${d.slug}`)}>
               {d.title}
@@ -33,7 +34,7 @@ export function DocsView({ slug }: { slug?: string }) {
             className="md"
             dangerouslySetInnerHTML={{ __html: html }}
             onClick={(e) => {
-              // links relativos entre documentos (ex.: 03-kdp-conta.md)
+              // relative links between documents (e.g. 03-kdp-account-and-taxes.md)
               const a = (e.target as HTMLElement).closest('a');
               const href = a?.getAttribute('href');
               if (href && /^[\w-]+\.md(#.*)?$/.test(href)) {

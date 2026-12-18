@@ -6,20 +6,20 @@ export type PageStatus = 'draft' | 'queued' | 'generating' | 'done' | 'approved'
 
 export interface Reference {
   id: string;
-  file: string; // nome do arquivo em refs/
+  file: string; // file name inside refs/
   original: string;
   note: string;
   everygenAssetId?: string;
-  /** Referência criada pela IA (não enviada pelo usuário). */
+  /** Reference created by the AI (not uploaded by the user). */
   generated?: 'codex';
   createdAt: string;
 }
 
 export interface PageVersion {
-  /** Capa: arte já ajustada à área segura do KDP. */
+  /** Cover: art already fitted to the KDP safe area. */
   safe?: boolean;
-  file: string; // pages/<arquivo>.png (processado)
-  raw?: string; // pages/raw/<arquivo>
+  file: string; // pages/<file>.png (processed)
+  raw?: string; // pages/raw/<file>
   source: 'everygen' | 'codex' | 'upload';
   model?: string;
   credits?: number;
@@ -29,9 +29,9 @@ export interface PageVersion {
 export interface Page {
   id: string;
   prompt: string;
-  caption?: string; // legenda opcional impressa na página (ex.: "Dragão")
+  caption?: string; // optional caption printed on the page (e.g. "Dragon")
   status: PageStatus;
-  image?: string; // versão ativa (caminho relativo ao projeto)
+  image?: string; // active version (path relative to the project)
   versions: PageVersion[];
   error?: string;
   widthPx?: number;
@@ -42,26 +42,28 @@ export interface BookSettings {
   title: string;
   subtitle: string;
   author: string;
-  theme: string; // tema (ex.: "dinossauros fofos")
+  theme: string; // theme (e.g. "cute dinosaurs")
   audience: 'toddlers' | 'kids' | 'teens' | 'adults';
-  /** Faixa etária exibida no selo da capa (ex.: "4-8"). Fica FORA do título. */
+  /** Age range shown in the cover badge (e.g. "4-8"). Never goes in the title. */
   ageRange: string;
-  style: string; // id do preset de estilo
-  styleNotes: string; // descrição gerada pelo Claude a partir das referências
+  style: string; // style preset id
+  styleNotes: string; // description written by Claude from the references
   language: 'en' | 'pt' | 'es';
   trim: string;
   bleed: boolean;
   paper: PaperType;
-  targetPages: number; // nº de desenhos
-  lineThreshold: boolean; // converter para preto e branco puro
-  safeMargin: number; // margem extra (in) ao redor do desenho
+  targetPages: number; // number of drawings
+  lineThreshold: boolean; // convert to pure black and white
+  safeMargin: number; // extra margin (in) around the drawing
   extras: {
     titlePage: boolean;
     copyrightPage: boolean;
     belongsTo: boolean;
     testColors: boolean;
     thankYou: boolean;
-    backText: string; // texto discreto no verso das páginas (evita página 100% em branco)
+    backText: string; // subtle text on the back of pages (avoids 100% blank pages)
+    /** Print the drawing's name (caption) under each page. Default: no, just the drawing. */
+    captions?: boolean;
   };
   year: number;
 }
@@ -72,11 +74,13 @@ export interface CoverSettings {
   versions: PageVersion[];
   status: PageStatus;
   error?: string;
-  overlayTitle: boolean; // escrever título sobre a arte (se a arte não tiver texto)
-  ageBadge: boolean; // selo "AGES 4-8" no canto superior direito da capa
+  overlayTitle: boolean; // write the title over the art (if the art has no text)
+  ageBadge: boolean; // "AGES 4-8" badge in the cover's top-right corner
   badgeColor: string; // hex
+  countBadge?: boolean; // "50 COLORING PAGES" badge in the cover's bottom-right corner
+  countBadgeColor?: string; // hex
   backColor: string; // hex
-  backText: string; // texto da contracapa
+  backText: string; // back cover text
   textColor: string;
 }
 
@@ -97,7 +101,7 @@ export interface ExportRecord {
   at: string;
   pageCount?: number;
   warnings?: string[];
-  /** Assinatura do conteúdo usado (para saber se o PDF ficou desatualizado). */
+  /** Signature of the content used (to tell whether the PDF is out of date). */
   sig?: string;
 }
 
@@ -114,7 +118,7 @@ export interface Project {
   listing: Listing;
   exports: ExportRecord[];
   checklist: Record<string, boolean>;
-  /** Passo de revisão: item → quando foi revisado e a assinatura do conteúdo naquele momento. */
+  /** Review step: item → when it was reviewed and the content signature at that moment. */
   review?: Record<string, { at: string; sig: string }>;
 }
 
@@ -140,22 +144,24 @@ export interface Job {
 }
 
 export interface AppConfig {
-  /** Quem gera as imagens: Codex (assinatura ChatGPT, padrão) ou EveryGen (MCP + créditos). */
+  /** UI language (web app, job logs, Claude explanations). Book content is always English. */
+  language: 'en' | 'pt';
+  /** Who generates images: Codex (ChatGPT subscription, default) or EveryGen (MCP + credits). */
   imageProvider: 'codex' | 'everygen';
-  codexPath: string; // 'auto' = detecta o app Codex
-  codexModel: string; // vazio = padrão do Codex
-  codexParallel: number; // páginas geradas ao mesmo tempo
+  codexPath: string; // 'auto' = detect the Codex app
+  codexModel: string; // empty = Codex default
+  codexParallel: number; // pages generated at the same time
   claudePath: string;
-  claudeModel: string; // modelo para texto/planejamento
-  claudeAgentModel: string; // modelo que dirige a EveryGen
-  everygenServer: string; // nome do servidor MCP no Claude Code
-  imageModel: string; // id preferido (vazio = Claude escolhe o melhor p/ line art)
+  claudeModel: string; // model for text/planning
+  claudeAgentModel: string; // model that drives EveryGen
+  everygenServer: string; // MCP server name in Claude Code
+  imageModel: string; // preferred id (empty = Claude picks the best for line art)
   batchSize: number;
   concurrency: number;
   maxCreditsPerImage: number;
   timeoutMinutes: number;
   printCost: import('./kdp.js').PrintCostTable;
-  /** Impostos e câmbio (quanto chega na conta). */
+  /** Taxes and exchange rate (how much reaches the bank account). */
   finance?: import('./money.js').FinanceConfig;
   account?: { credits?: number; plan?: string; checkedAt?: string; raw?: unknown };
   capabilities?: { checkedAt: string; models: unknown; creditsPerImage?: number; raw?: unknown };

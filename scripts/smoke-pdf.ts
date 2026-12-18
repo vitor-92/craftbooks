@@ -1,5 +1,5 @@
-// Teste de fumaça: cria um projeto com desenhos sintéticos, exporta miolo + capa e confere dimensões.
-// Uso: COLORFORGE_DATA=<pasta temporária> npx tsx scripts/smoke-pdf.ts
+// Smoke test: creates a project with synthetic drawings, exports interior + cover and checks the dimensions.
+// Usage: COLORFORGE_DATA=<temp folder> npx tsx scripts/smoke-pdf.ts [drawings]
 import fs from 'node:fs';
 import path from 'node:path';
 import sharp from 'sharp';
@@ -52,11 +52,11 @@ async function main() {
   const cs = coverSize(trim, interior.pageCount, p.book.paper);
   const cp = cDoc.getPage(0).getSize();
   const ok = (a: number, b: number) => Math.abs(a - b) < 0.01;
-  console.log('interior:', interior.file, `${iDoc.getPageCount()} páginas`, `${(pg.width / PT).toFixed(3)}×${(pg.height / PT).toFixed(3)} in`, ok(pg.width / PT, exp.w) && ok(pg.height / PT, exp.h) ? 'OK' : 'TAMANHO ERRADO');
-  console.log('cover:', cover.file, `${(cp.width / PT).toFixed(3)}×${(cp.height / PT).toFixed(3)} in (lombada ${cs.spine.toFixed(4)} in)`, ok(cp.width / PT, cs.w) && ok(cp.height / PT, cs.h) ? 'OK' : 'TAMANHO ERRADO');
-  console.log('avisos:', [...interior.warnings, ...cover.warnings]);
-  console.log('tamanho miolo:', (fs.statSync(path.join(projectDir(p.id), interior.file)).size / 1e6).toFixed(2), 'MB');
-  console.log('pasta:', projectDir(p.id));
+  console.log('interior:', interior.file, `${iDoc.getPageCount()} pages`, `${(pg.width / PT).toFixed(3)}×${(pg.height / PT).toFixed(3)} in`, ok(pg.width / PT, exp.w) && ok(pg.height / PT, exp.h) ? 'OK' : 'WRONG SIZE');
+  console.log('cover:', cover.file, `${(cp.width / PT).toFixed(3)}×${(cp.height / PT).toFixed(3)} in (spine ${cs.spine.toFixed(4)} in)`, ok(cp.width / PT, cs.w) && ok(cp.height / PT, cs.h) ? 'OK' : 'WRONG SIZE');
+  console.log('warnings:', [...interior.warnings, ...cover.warnings]);
+  console.log('interior size:', (fs.statSync(path.join(projectDir(p.id), interior.file)).size / 1e6).toFixed(2), 'MB');
+  console.log('folder:', projectDir(p.id));
 }
 
 main().catch((e) => {

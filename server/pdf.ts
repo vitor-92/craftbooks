@@ -19,9 +19,13 @@ import {
 } from './kdp.js';
 import { ROOT, projectDir } from './paths.js';
 import type { Project } from './types.js';
+import { drawingCount } from './counts.js';
+import { t } from './i18n.js';
 
+// Text printed INSIDE the book, by book.language (always 'en' for amazon.com; pt/es kept for completeness).
+// This is book content, not UI: never translate it with t().
 type Lang = 'en' | 'pt' | 'es';
-const T: Record<Lang, Record<string, string>> = {
+const BOOK_TEXT: Record<Lang, Record<string, string>> = {
   en: {
     rights: 'All rights reserved. No part of this publication may be reproduced, distributed, or transmitted in any form or by any means without the prior written permission of the publisher, except for brief quotations in reviews.',
     ai: 'Illustrations were created with the assistance of AI tools and curated by the author.',
@@ -66,7 +70,7 @@ export interface ExportResult {
   warnings: string[];
 }
 
-/** Monta a sequência de páginas do miolo (cada desenho na página da direita, verso em branco). */
+/** Builds the interior page sequence (each drawing on a right-hand page, blank back). */
 export function interiorPlan(p: Project): Slot[] {
   const e = p.book.extras;
   const slots: Slot[] = [];
@@ -74,7 +78,8 @@ export function interiorPlan(p: Project): Slot[] {
   else if (e.copyrightPage) slots.push({ kind: 'copyright' }, { kind: 'blank' });
   if (e.belongsTo) slots.push({ kind: 'belongs' }, { kind: 'blank', back: true });
   const pages = p.pages.filter((pg) => pg.image && (pg.status === 'approved' || pg.status === 'done'));
-  for (const pg of pages) slots.push({ kind: 'drawing', file: pg.image!, caption: pg.caption, pageId: pg.id }, { kind: 'blank', back: true });
+  const showCaptions = e.captions === true;
+  for (const pg of pages) slots.push({ kind: 'drawing', file: pg.image!, caption: showCaptions ? pg.caption : undefined, pageId: pg.id }, { kind: 'blank', back: true });
   if (e.testColors) slots.push({ kind: 'test' }, { kind: 'blank', back: true });
   if (e.thankYou) slots.push({ kind: 'thanks' }, { kind: 'blank' });
   while (slots.length < MIN_PAGES) slots.push({ kind: 'blank', back: true, pad: true });
@@ -82,7 +87,7 @@ export function interiorPlan(p: Project): Slot[] {
   return slots;
 }
 
-/** Nº de páginas do PDF se o livro tivesse N desenhos (mesmas páginas extras do projeto). */
+/** PDF page count if the book had N drawings (same extra pages as the project). */
 export function pageCountForDrawings(p: Project, drawings: number): number {
   const e = p.book.extras;
   let n = drawings * 2;
@@ -101,7 +106,7 @@ export function interiorPageCount(p: Project): number {
 export async function buildInterior(p: Project): Promise<ExportResult> {
   const dir = projectDir(p.id);
   const lang = (p.book.language ?? 'en') as Lang;
-  const t = T[lang];
+  const tx = BOOK_TEXT[lang];
   const trim = getTrim(p.book.trim);
   const bleed = p.book.bleed;
   const slots = interiorPlan(p);
@@ -112,9 +117,9 @@ export async function buildInterior(p: Project): Promise<ExportResult> {
   const warnings: string[] = [];
 
   const drawings = slots.filter((s) => s.kind === 'drawing').length;
-  if (drawings === 0) warnings.push('Nenhum desenho aprovado/pronto — o PDF terá só páginas extras.');
+  if (drawings === 0) warnings.push(t('No approved/finished drawings: the PDF will only have extra pages.'));
   const padded = slots.filter((s) => s.kind === 'blank' && s.pad).length;
-  if (padded) warnings.push(`${padded} página(s) em branco adicionadas para atingir o mínimo de ${MIN_PAGES} páginas do KDP.`);
+  if (padded) warnings.push(t('{n} blank page(s) added to reach the KDP minimum of {min} pages.', { n: padded, min: MIN_PAGES }));
 
   const doc = await PDFDocument.create();
   doc.setTitle(p.book.title);
@@ -125,8 +130,8 @@ export async function buildInterior(p: Project): Promise<ExportResult> {
   for (let i = 0; i < n; i++) {
     const slot = slots[i];
     const page = doc.addPage([size.w * PT, size.h * PT]);
-    const recto = i % 2 === 0; // página 1 (índice 0) é a da direita
-    // retângulo do corte (trim) dentro da página com sangria
+    const recto = i % 2 === 0; // page 1 (index 0) is the right-hand page
+    // trim rectangle inside the page with bleed
     const trimX = bleed && !recto ? BLEED : 0;
     const trimY = bleed ? BLEED : 0;
     const safe = Math.max(p.book.safeMargin, outer);
@@ -143,7 +148,7 @@ export async function buildInterior(p: Project): Promise<ExportResult> {
         let y = trimY + trim.h * 0.62;
         y = centerWrapped(page, bold, p.book.title, cx, y, box.w, 30, 1.15);
         if (p.book.subtitle) y = centerWrapped(page, font, p.book.subtitle, cx, y - 0.25, box.w * 0.9, 15, 1.3);
-        if (p.book.author) centerWrapped(page, font, `${t.by} ${p.book.author}`, cx, trimY + trim.h * 0.22, box.w, 13, 1.3);
+        if (p.book.author) centerWrapped(page, font, `${tx.by} ${p.book.author}`, cx, trimY + trim.h * 0.22, box.w, 13, 1.3);
         break;
       }
       case 'copyright': {
@@ -151,16 +156,16 @@ export async function buildInterior(p: Project): Promise<ExportResult> {
           `${p.book.title}`,
           `Copyright © ${p.book.year} ${p.book.author}`.trim(),
           '',
-          t.rights,
+          tx.rights,
           '',
-          t.ai,
+          tx.ai,
         ];
         let y = box.y + 2.2;
         for (const l of lines) y = leftWrapped(page, font, l, box.x, y, box.w, 8.5, 1.4) - 0.05;
         break;
       }
       case 'belongs': {
-        centerWrapped(page, bold, t.belongs, cx, trimY + trim.h * 0.6, box.w, 26, 1.2);
+        centerWrapped(page, bold, tx.belongs, cx, trimY + trim.h * 0.6, box.w, 26, 1.2);
         const lineY = (trimY + trim.h * 0.45) * PT;
         page.drawLine({ start: { x: (box.x + 0.6) * PT, y: lineY }, end: { x: (box.x + box.w - 0.6) * PT, y: lineY }, thickness: 1.5 });
         page.drawRectangle({ x: (box.x + 0.2) * PT, y: (trimY + trim.h * 0.3) * PT, width: (box.w - 0.4) * PT, height: trim.h * 0.42 * PT, borderWidth: 2, borderColor: rgb(0, 0, 0), opacity: 0 });
@@ -168,7 +173,7 @@ export async function buildInterior(p: Project): Promise<ExportResult> {
       }
       case 'test': {
         const top = box.y + box.h - 0.2;
-        centerWrapped(page, bold, t.test, cx, top, box.w, 22, 1.2);
+        centerWrapped(page, bold, tx.test, cx, top, box.w, 22, 1.2);
         const cols = 4;
         const rows = 6;
         const gw = box.w / cols;
@@ -180,25 +185,25 @@ export async function buildInterior(p: Project): Promise<ExportResult> {
         break;
       }
       case 'thanks': {
-        let y = centerWrapped(page, bold, t.thanks, cx, trimY + trim.h * 0.6, box.w, 30, 1.2);
-        centerWrapped(page, font, t.thanksBody, cx, y - 0.2, box.w * 0.8, 13, 1.45);
+        let y = centerWrapped(page, bold, tx.thanks, cx, trimY + trim.h * 0.6, box.w, 30, 1.2);
+        centerWrapped(page, font, tx.thanksBody, cx, y - 0.2, box.w * 0.8, 13, 1.45);
         break;
       }
       case 'drawing': {
         const file = path.join(dir, slot.file);
         if (!fs.existsSync(file)) {
-          warnings.push(`Imagem não encontrada: ${slot.file}`);
+          warnings.push(t('Image not found: {file}', { file: slot.file }));
           break;
         }
         const capH = slot.caption ? 0.45 : 0;
         const img = await embedImage(doc, file);
         const availW = box.w;
         const availH = box.h - capH;
-        const scale = Math.min(availW / img.width, availH / img.height); // polegadas por pixel
+        const scale = Math.min(availW / img.width, availH / img.height); // inches per pixel
         const dw = img.width * scale;
         const dh = img.height * scale;
         const dpi = 1 / scale;
-        if (dpi < MIN_DPI - 1) warnings.push(`Página ${i + 1}: resolução ${Math.round(dpi)} DPI (< ${MIN_DPI}). Regenere ou use imagem maior.`);
+        if (dpi < MIN_DPI - 1) warnings.push(t('Page {n}: resolution {dpi} DPI (< {min}). Regenerate it or use a larger image.', { n: i + 1, dpi: Math.round(dpi), min: MIN_DPI }));
         page.drawImage(img.ref, { x: (box.x + (availW - dw) / 2) * PT, y: (box.y + capH + (availH - dh) / 2) * PT, width: dw * PT, height: dh * PT });
         if (slot.caption) centerWrapped(page, bold, slot.caption, cx, box.y + 0.3, box.w, 16, 1.2);
         break;
@@ -229,11 +234,11 @@ export async function buildCover(p: Project): Promise<ExportResult> {
   const bg = hex(p.cover.backColor || '#ffffff');
   const fg = hex(p.cover.textColor || '#222222');
 
-  // fundo inteiro (contracapa + lombada)
+  // full background (back cover + spine)
   page.drawRectangle({ x: 0, y: 0, width: w * PT, height: h * PT, color: bg });
 
   const frontX = BLEED + trim.w + spine;
-  // capa (arte cobre o painel frontal + sangria)
+  // front cover (art covers the front panel + bleed)
   if (p.cover.image && fs.existsSync(path.join(dir, p.cover.image))) {
     const fw = trim.w + BLEED;
     const buf = await sharp(path.join(dir, p.cover.image))
@@ -242,12 +247,12 @@ export async function buildCover(p: Project): Promise<ExportResult> {
       .toBuffer();
     const img = await doc.embedJpg(buf);
     page.drawImage(img, { x: frontX * PT, y: 0, width: fw * PT, height: h * PT });
-  } else warnings.push('Capa sem arte — gere ou envie a imagem da capa.');
+  } else warnings.push(t('Cover has no art: generate or upload the cover image.'));
 
   if (p.cover.overlayTitle || !p.cover.image) {
     const boxW = trim.w - 1;
     const badgeOn = p.cover.ageBadge && !!p.book.ageRange?.trim();
-    const top = h - BLEED - 0.55 - (badgeOn ? 1.1 : 0); // abaixo do selo de idade
+    const top = h - BLEED - 0.55 - (badgeOn ? 1.1 : 0); // below the age badge
     const titleSize = 34;
     const lines = wrap(bold, p.book.title, boxW * PT, titleSize);
     const subLines = p.book.subtitle ? wrap(font, p.book.subtitle, boxW * PT, 15) : [];
@@ -258,7 +263,7 @@ export async function buildCover(p: Project): Promise<ExportResult> {
     if (p.book.subtitle) centerWrapped(page, font, p.book.subtitle, frontX + trim.w / 2, y - 0.05, boxW - 0.3, 15, 1.3, fg);
   }
 
-  // selo de idade no canto superior direito da capa (dentro da área segura)
+  // age badge in the top-right corner of the front cover (inside the safe area)
   if (p.cover.ageBadge && p.book.ageRange?.trim()) {
     const r = 0.62;
     const cx = frontX + trim.w - 0.4 - r;
@@ -274,7 +279,35 @@ export async function buildCover(p: Project): Promise<ExportResult> {
     page.drawText(range, { x: cx * PT - bold.widthOfTextAtSize(range, rs) / 2, y: cy * PT - rs * 0.62, size: rs, font: bold, color: white });
   }
 
-  // lombada
+  // drawing-count badge in the bottom-right corner of the front cover (inside the safe area)
+  const nDrawings = drawingCount(p);
+  if (p.cover.countBadge !== false && nDrawings > 0) {
+    const r = 0.78; // outer radius of the star, in inches
+    const cx = frontX + trim.w - 0.4 - r;
+    const cy = BLEED + 0.4 + r;
+    const spikes = 18;
+    const pts: string[] = [];
+    for (let i = 0; i < spikes * 2; i++) {
+      const rad = (i % 2 ? r * 0.86 : r) * PT;
+      const a = (Math.PI * i) / spikes - Math.PI / 2;
+      pts.push(`${(Math.cos(a) * rad).toFixed(2)},${(Math.sin(a) * rad).toFixed(2)}`);
+    }
+    const fill = p.cover.countBadgeColor || '#FFB020';
+    page.drawSvgPath(`M${pts.join(' L')} Z`, { x: cx * PT, y: cy * PT, color: hex(fill), borderColor: rgb(1, 1, 1), borderWidth: 3.5 });
+    const ink = isDark(fill) ? rgb(1, 1, 1) : hex('#2B2238');
+    const num = String(nDrawings);
+    let ns = 34;
+    while (ns > 16 && bold.widthOfTextAtSize(num, ns) > r * 1.25 * PT) ns -= 1;
+    const small = 9.5;
+    const l1 = 'COLORING';
+    const l2 = 'PAGES';
+    const midY = cy * PT;
+    page.drawText(num, { x: cx * PT - bold.widthOfTextAtSize(num, ns) / 2, y: midY - ns * 0.12, size: ns, font: bold, color: ink });
+    page.drawText(l1, { x: cx * PT - bold.widthOfTextAtSize(l1, small) / 2, y: midY - ns * 0.12 - small * 1.25, size: small, font: bold, color: ink });
+    page.drawText(l2, { x: cx * PT - bold.widthOfTextAtSize(l2, small) / 2, y: midY - ns * 0.12 - small * 2.4, size: small, font: bold, color: ink });
+  }
+
+  // spine
   if (pageCount >= SPINE_TEXT_MIN_PAGES) {
     const spineX = BLEED + trim.w;
     const usable = spine - 2 * SPINE_TEXT_MARGIN;
@@ -289,9 +322,9 @@ export async function buildCover(p: Project): Promise<ExportResult> {
       color: fg,
       rotate: degrees(-90),
     });
-  } else warnings.push(`Lombada sem texto: o KDP só permite texto com ${SPINE_TEXT_MIN_PAGES}+ páginas (este livro tem ${pageCount}).`);
+  } else warnings.push(t('Spine without text: KDP only allows text with {min}+ pages (this book has {n}).', { min: SPINE_TEXT_MIN_PAGES, n: pageCount }));
 
-  // contracapa: amostras + texto, deixando livre a área do código de barras
+  // back cover: samples + text, keeping the barcode area clear
   const backX = BLEED + 0.375;
   const backW = trim.w - 0.75;
   let y = h - BLEED - 0.6;
@@ -316,9 +349,9 @@ export async function buildCover(p: Project): Promise<ExportResult> {
   const backText = p.cover.backText || stripHtml(p.listing.description);
   if (backText) {
     const end = leftWrapped(page, font, backText, backX, y, backW, 12, 1.45, fg, barcodeTop);
-    if (end < barcodeTop) warnings.push('Texto da contracapa foi cortado para não invadir a área do código de barras.');
+    if (end < barcodeTop) warnings.push(t('Back cover text was cut so it does not overlap the barcode area.'));
   }
-  // A área do código de barras (2" × 1,2", canto inferior direito da contracapa) fica livre: o KDP imprime o código ali.
+  // The barcode area (2" × 1.2", bottom-right corner of the back cover) stays clear: KDP prints the barcode there.
 
   const out = path.join(dir, 'exports', `cover-${p.book.trim}-${pageCount}p-spine${spine.toFixed(3)}in.pdf`);
   fs.writeFileSync(out, await doc.save());
@@ -327,8 +360,8 @@ export async function buildCover(p: Project): Promise<ExportResult> {
 
 // ---------------------------------------------------------------------------
 /**
- * Fontes embutidas no PDF (Poppins, licença OFL, em server/fonts). As fontes padrão do PDF
- * (Helvetica) não são embutidas e o Previewer do KDP reclama ("Fonts are not properly embedded").
+ * Fonts embedded in the PDF (Poppins, OFL license, in server/fonts). The standard PDF fonts
+ * (Helvetica) are not embedded and the KDP Previewer complains ("Fonts are not properly embedded").
  */
 async function embedFonts(doc: PDFDocument) {
   doc.registerFontkit(fontkit);
@@ -339,18 +372,18 @@ async function embedFonts(doc: PDFDocument) {
 }
 
 async function embedImage(doc: PDFDocument, file: string) {
-  // PNG em escala de cinza/1 canal: pdf-lib embute bem; garantimos PNG 8-bit sem alpha
+  // grayscale/1-channel PNG: pdf-lib embeds it well; we ensure an 8-bit PNG without alpha
   const buf = await sharp(file).flatten({ background: '#ffffff' }).grayscale().png({ compressionLevel: 9, palette: false }).toBuffer();
   const ref = await doc.embedPng(buf);
   return { ref, width: ref.width, height: ref.height };
 }
 
 function sanitize(font: PDFFont, s: string): string {
-  // fonte TrueType embutida: pergunta ao fontkit se o glifo existe (encodeText não falha nela)
+  // embedded TrueType font: ask fontkit whether the glyph exists (encodeText does not throw for it)
   const fk = (font as any).embedder?.font as { hasGlyphForCodePoint?: (c: number) => boolean } | undefined;
   const has = (ch: string) => {
     if (fk?.hasGlyphForCodePoint) {
-      if (!/\s/.test(ch) && !fk.hasGlyphForCodePoint(ch.codePointAt(0)!)) throw new Error('sem glifo');
+      if (!/\s/.test(ch) && !fk.hasGlyphForCodePoint(ch.codePointAt(0)!)) throw new Error('no glyph');
     } else font.encodeText(ch);
   };
   let out = '';
@@ -359,13 +392,13 @@ function sanitize(font: PDFFont, s: string): string {
       has(ch);
       out += ch;
     } catch {
-      // caractere fora do WinAnsi (emoji, CJK…): tenta sem acento, senão descarta
+      // character outside WinAnsi (emoji, CJK…): try without the accent, otherwise drop it
       const plain = ch.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
       try {
         has(plain);
         out += plain;
       } catch {
-        /* descarta */
+        /* drop it */
       }
     }
   }
@@ -390,7 +423,7 @@ function wrap(font: PDFFont, text: string, maxWidthPt: number, size: number): st
   return lines;
 }
 
-/** Desenha texto centralizado com quebra; y = topo (in). Retorna y após o texto (in). */
+/** Draws centered, wrapped text; y = top (in). Returns y after the text (in). */
 function centerWrapped(page: PDFPage, font: PDFFont, text: string, cx: number, y: number, maxW: number, size: number, lh: number, color = rgb(0, 0, 0)) {
   let yy = y * PT;
   for (const line of wrap(font, text, maxW * PT, size)) {
@@ -410,6 +443,15 @@ function leftWrapped(page: PDFPage, font: PDFFont, text: string, x: number, y: n
     yy -= size * (lh - 1);
   }
   return yy / PT;
+}
+
+/** Is the color dark enough for white text on top? */
+function isDark(h: string) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(h.trim());
+  if (!m) return false;
+  const n = parseInt(m[1], 16);
+  const lum = 0.2126 * ((n >> 16) & 255) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255);
+  return lum < 140;
 }
 
 function hex(h: string) {

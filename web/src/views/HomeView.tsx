@@ -1,14 +1,15 @@
 import { api } from '../api';
 import { go, useApp } from '../appState';
 import { Icon } from '../components/ui';
+import { t } from '../i18n';
 
 const FLOW = [
-  { c: 'var(--sun)', t: 'Tema & estilo', d: 'Defina público, formato KDP e estilo do traço.' },
-  { c: 'var(--accent)', t: 'Referências', d: 'Envie imagens de referência; o Claude extrai o estilo.' },
-  { c: 'var(--pink)', t: 'Páginas', d: 'O Claude planeja as cenas; o Codex (GPT Image) desenha cada uma.' },
-  { c: 'var(--violet)', t: 'Capa', d: 'Arte colorida + lombada e contracapa calculadas.' },
-  { c: 'var(--teal)', t: 'Anúncio', d: 'Título, descrição, 7 palavras-chave, categorias, preço.' },
-  { c: 'var(--leaf)', t: 'PDFs KDP', d: 'Miolo e capa prontos para enviar ao KDP.' },
+  { c: 'var(--sun)', t: t('Theme & style'), d: t('Set the audience, KDP trim size and line style.') },
+  { c: 'var(--accent)', t: t('References'), d: t('Upload reference images; Claude extracts the style.') },
+  { c: 'var(--pink)', t: t('Pages'), d: t('Claude plans the scenes; Codex (GPT Image) draws each one.') },
+  { c: 'var(--violet)', t: t('Cover'), d: t('Color artwork + calculated spine and back cover.') },
+  { c: 'var(--teal)', t: t('Listing'), d: t('Title, description, 7 keywords, categories, price.') },
+  { c: 'var(--leaf)', t: t('KDP PDFs'), d: t('Interior and cover ready to upload to KDP.') },
 ];
 
 export function HomeView({ onCreate }: { onCreate: () => void }) {
@@ -21,8 +22,9 @@ export function HomeView({ onCreate }: { onCreate: () => void }) {
       <div className="hero">
         <h1>ColorForge</h1>
         <p>
-          Crie livros de colorir prontos para vender na Amazon: o <b>Codex</b> (sua assinatura ChatGPT) desenha, o <b>Claude</b> (rodando no seu PC)
-          planeja e escreve, e o app monta os PDFs nas especificações do <b>KDP</b>.
+          {t('Create coloring books ready to sell on Amazon: Codex (your ChatGPT subscription) draws, Claude (running on your PC) plans and writes, and the app builds the PDFs to KDP specifications.')
+            .split(/(Codex|Claude|KDP)/)
+            .map((part, i) => (i % 2 ? <b key={i}>{part}</b> : part))}
         </p>
         <div className="flow">
           {FLOW.map((f, i) => (
@@ -35,18 +37,18 @@ export function HomeView({ onCreate }: { onCreate: () => void }) {
         </div>
         <div className="row" style={{ marginTop: 22 }}>
           <button className="btn primary" onClick={onCreate}>
-            <Icon name="plus" /> Criar livro
+            <Icon name="plus" /> {t('Create book')}
           </button>
-          <button className="btn" onClick={() => go('docs/00-comece-aqui')}>
-            <Icon name="book" /> Guia passo a passo
+          <button className="btn" onClick={() => go('docs/00-start-here')}>
+            <Icon name="book" /> {t('Step-by-step guide')}
           </button>
         </div>
       </div>
 
       <div className="grid2">
         <div className="card">
-          <h3>Conexões</h3>
-          <div className="sub">Tudo roda pelas suas assinaturas, nos apps instalados neste PC.</div>
+          <h3>{t('Connections')}</h3>
+          <div className="sub">{t('Everything runs on your subscriptions, through the apps installed on this PC.')}</div>
           <ul className="issues">
             <li className={meta?.claude ? 'ok' : 'error'}>
               <span className="dot" />
@@ -58,8 +60,8 @@ export function HomeView({ onCreate }: { onCreate: () => void }) {
               <li className={meta?.codex?.ok ? 'ok' : 'error'}>
                 <span className="dot" />
                 <div>
-                  Imagens (Codex): {meta?.codex?.message ?? '…'}
-                  {!meta?.codex?.ok && <> — abra o app Codex e faça login com sua conta ChatGPT.</>}
+                  {t('Images (Codex):')} {meta?.codex?.message ?? '…'}
+                  {!meta?.codex?.ok && <> — {t('open the Codex app and sign in with your ChatGPT account.')}</>}
                 </div>
               </li>
             ) : (
@@ -69,12 +71,12 @@ export function HomeView({ onCreate }: { onCreate: () => void }) {
                 EveryGen:{' '}
                 {acc?.credits != null ? (
                   <>
-                    conectada · <b>{acc.credits}</b> créditos {acc.plan ? `· plano ${acc.plan}` : ''}
+                    {t('signed in')} · <b>{acc.credits}</b> {t('credits')} {acc.plan ? `· ${t('plan {plan}', { plan: acc.plan })}` : ''}
                   </>
                 ) : accJob?.status === 'error' ? (
                   <>{accJob.error}</>
                 ) : (
-                  'ainda não verificada'
+                  t('not checked yet')
                 )}
               </div>
             </li>
@@ -86,20 +88,20 @@ export function HomeView({ onCreate }: { onCreate: () => void }) {
               disabled={!codex && (accJob?.status === 'running' || accJob?.status === 'queued')}
               onClick={() => api.refreshAccount().then(codex ? reloadMeta : reloadJobs)}
             >
-              <Icon name="refresh" /> {codex ? 'Verificar Codex' : accJob?.status === 'running' ? 'verificando…' : 'Verificar EveryGen'}
+              <Icon name="refresh" /> {codex ? t('Check Codex') : accJob?.status === 'running' ? t('checking…') : t('Check EveryGen')}
             </button>
-            <button className="btn sm ghost" onClick={() => go('docs/01-instalacao-e-conexoes')}>
-              Como conectar
+            <button className="btn sm ghost" onClick={() => go('docs/01-install-and-connections')}>
+              {t('How to connect')}
             </button>
           </div>
         </div>
         <div className="card">
-          <h3>Dicas rápidas</h3>
+          <h3>{t('Quick tips')}</h3>
           <ul className="md" style={{ fontSize: 13, paddingLeft: 18, margin: 0 }}>
-            <li>Comece com 1–2 páginas para validar o estilo antes de gerar o livro inteiro.</li>
-            <li>Livros de colorir costumam ter 30–50 desenhos e são impressos só de um lado.</li>
-            <li>Evite personagens/marcas de terceiros — o KDP bloqueia e pode encerrar a conta.</li>
-            <li>No KDP, declare que as imagens foram geradas por IA (pergunta obrigatória).</li>
+            <li>{t('Start with 1–2 pages to validate the style before generating the whole book.')}</li>
+            <li>{t('Coloring books usually have 30–50 drawings and are printed on one side only.')}</li>
+            <li>{t('Avoid third-party characters/brands — KDP blocks them and may close the account.')}</li>
+            <li>{t('On KDP, declare that the images were AI-generated (required question).')}</li>
           </ul>
         </div>
       </div>

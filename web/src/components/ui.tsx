@@ -1,6 +1,7 @@
 import { Component, createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { getLang, t } from '../i18n';
 
-// ------------------------------------------------------------------ ícones (traço, 24px)
+// ------------------------------------------------------------------ icons (stroke, 24px)
 const paths: Record<string, ReactNode> = {
   crayon: <><path d="M14.5 3.5l6 6L9 21H3v-6z" /><path d="M12 6l6 6" /><path d="M3 15l6 6" /></>,
   puzzle: <path d="M10 3h4v3a2 2 0 104 0V3h3v7h-3a2 2 0 100 4h3v7h-7v-3a2 2 0 10-4 0v3H3v-7h3a2 2 0 100-4H3V3z" />,
@@ -63,7 +64,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   );
 }
 
-/** Executa uma ação async mostrando erro em toast. */
+/** Runs an async action, showing errors in a toast. */
 export function useAction() {
   const toast = useToast();
   const [busy, setBusy] = useState(false);
@@ -97,7 +98,7 @@ export function Modal({ title, onClose, children, footer, wide }: { title: strin
       <div className="modal" style={wide ? { width: 'min(900px, 100%)' } : undefined}>
         <div className="modal-head">
           <h2>{title}</h2>
-          <button className="btn ghost icon" onClick={onClose} aria-label="Fechar">
+          <button className="btn ghost icon" onClick={onClose} aria-label={t('Close')}>
             <Icon name="x" />
           </button>
         </div>
@@ -108,7 +109,7 @@ export function Modal({ title, onClose, children, footer, wide }: { title: strin
   );
 }
 
-// ------------------------------------------------------------------ inputs com salvamento no blur
+// ------------------------------------------------------------------ inputs that save on blur
 export function TextField(props: {
   label?: string;
   value: string;
@@ -143,10 +144,10 @@ export function TextField(props: {
                 className="btn xs ghost"
                 onClick={() => {
                   navigator.clipboard.writeText(v);
-                  toast('Copiado');
+                  toast(t('Copied'));
                 }}
               >
-                <Icon name="copy" /> copiar
+                <Icon name="copy" /> {t('copy')}
               </button>
             )}
           </span>
@@ -218,24 +219,25 @@ export function DropZone({ onFiles, children }: { onFiles: (f: File[]) => void; 
 }
 
 export const STATUS_LABEL: Record<string, string> = {
-  draft: 'rascunho',
-  queued: 'na fila',
-  generating: 'gerando',
-  running: 'rodando',
-  done: 'pronta',
-  approved: 'aprovada',
-  error: 'erro',
-  cancelled: 'cancelada',
+  draft: t('draft'),
+  queued: t('queued'),
+  generating: t('generating'),
+  running: t('running'),
+  done: t('ready'),
+  approved: t('approved'),
+  error: t('error'),
+  cancelled: t('cancelled'),
 };
 
 export function StatusChip({ status }: { status: string }) {
   return <span className={`chip ${status} ${status === 'generating' || status === 'running' ? 'pulse' : ''}`}>{STATUS_LABEL[status] ?? status}</span>;
 }
 
-export const usd = (n: number) => `US$ ${n.toFixed(2)}`;
+// US dollars: written "US$ 9.99" in Portuguese, "$9.99" in English
+export const usd = (n: number) => (getLang() === 'pt' ? `US$ ${n.toFixed(2)}` : `$${n.toFixed(2)}`);
 export const inch = (n: number, d = 3) => `${n.toFixed(d)}"`;
 
-/** Se um pedaço da tela quebrar, mostra o erro ali em vez de apagar o app inteiro. */
+/** If part of the screen crashes, show the error there instead of blanking the whole app. */
 export class ErrorBoundary extends Component<{ children: ReactNode; resetKey?: string }, { error: Error | null }> {
   state = { error: null as Error | null };
   static getDerivedStateFromError(error: Error) {
@@ -248,11 +250,11 @@ export class ErrorBoundary extends Component<{ children: ReactNode; resetKey?: s
     if (!this.state.error) return this.props.children;
     return (
       <div className="card" style={{ borderColor: 'var(--pink)' }}>
-        <h3 style={{ color: 'var(--pink)' }}>Algo quebrou nesta tela</h3>
+        <h3 style={{ color: 'var(--pink)' }}>{t('Something broke on this screen')}</h3>
         <div className="mono hint" style={{ margin: '8px 0 12px' }}>{this.state.error.message}</div>
         <div className="row">
-          <button className="btn sm" onClick={() => this.setState({ error: null })}>Tentar de novo</button>
-          <button className="btn sm ghost" onClick={() => location.reload()}>Recarregar a página</button>
+          <button className="btn sm" onClick={() => this.setState({ error: null })}>{t('Try again')}</button>
+          <button className="btn sm ghost" onClick={() => location.reload()}>{t('Reload the page')}</button>
         </div>
       </div>
     );

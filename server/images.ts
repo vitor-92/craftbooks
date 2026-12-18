@@ -2,18 +2,19 @@ import fs from 'node:fs';
 import path from 'node:path';
 import sharp from 'sharp';
 import { MIN_DPI } from './kdp.js';
+import { t } from './i18n.js';
 
 export async function download(url: string): Promise<Buffer> {
   const res = await fetch(url, { redirect: 'follow' });
-  if (!res.ok) throw new Error(`download falhou (${res.status}) ${url.slice(0, 120)}`);
+  if (!res.ok) throw new Error(t('download failed ({status}) {url}', { status: res.status, url: url.slice(0, 120) }));
   const buf = Buffer.from(await res.arrayBuffer());
-  if (buf.length < 1000) throw new Error('arquivo baixado vazio/pequeno demais');
+  if (buf.length < 1000) throw new Error(t('downloaded file is empty/too small'));
   return buf;
 }
 
 /**
- * Line art para impressão: escala de cinza, fundo branco, níveis puxados (branco limpo / preto sólido),
- * ampliado para a área útil em 300 DPI. Com `threshold`, vira preto e branco puro (1 bit visual).
+ * Line art for print: grayscale, white background, stretched levels (clean white / solid black),
+ * upscaled to the live area at 300 DPI. With `threshold`, it becomes pure black and white (visually 1-bit).
  */
 export async function processLineArt(input: Buffer, opts: { maxWIn: number; maxHIn: number; threshold: boolean }) {
   const targetW = Math.round(opts.maxWIn * MIN_DPI);
@@ -23,7 +24,7 @@ export async function processLineArt(input: Buffer, opts: { maxWIn: number; maxH
     .flatten({ background: '#ffffff' })
     .grayscale()
     .resize({ width: targetW, height: targetH, fit: 'inside', kernel: 'lanczos3', withoutEnlargement: false })
-    .linear(1.25, -20) // contraste: cinzas claros → branco, traço → mais escuro
+    .linear(1.25, -20) // contrast: light grays → white, lines → darker
     .normalise({ lower: 2, upper: 98 });
   if (opts.threshold) img = img.threshold(170);
   const out = await img.png({ compressionLevel: 9 }).withMetadata({ density: MIN_DPI }).toBuffer();
@@ -31,8 +32,7 @@ export async function processLineArt(input: Buffer, opts: { maxWIn: number; maxH
   return { buffer: out, width: meta.width ?? 0, height: meta.height ?? 0 };
 }
 
-/** Arte de capa colorida: preenche (cover) o painel frontal com sangria, em 300 DPI. */
-/** Margens (pol.) que a arte inteira precisa respeitar dentro do painel da capa. */
+/** Margins (in) that the whole art must respect inside the cover panel. */
 export interface CoverInset {
   top: number;
   right: number;
@@ -41,10 +41,11 @@ export interface CoverInset {
 }
 
 /**
- * Capa frontal. Sem `inset`: preenche o painel (corta o excesso) — para artes enviadas pelo usuário.
- * Com `inset`: a arte inteira (título, personagens) cabe dentro da área segura do KDP e a faixa
- * que sobra até a sangria é preenchida com um prolongamento espelhado e desfocado da própria arte.
- * Assim nada importante é cortado no refile, mesmo que a IA encoste o título na borda.
+ * Front cover art (full color, 300 DPI, panel including bleed).
+ * Without `inset`: fills the panel (crops the excess), for art uploaded by the user.
+ * With `inset`: the whole art (title, characters) fits inside the KDP safe area and the strip left
+ * up to the bleed is filled with a mirrored, blurred extension of the art itself.
+ * That way nothing important is lost at trimming, even if the AI puts the title against the edge.
  */
 export async function processCover(input: Buffer, wIn: number, hIn: number, inset?: CoverInset) {
   const W = Math.round(wIn * MIN_DPI);
@@ -65,7 +66,7 @@ export async function processCover(input: Buffer, wIn: number, hIn: number, inse
     const top = px(inset.top) + Math.floor((boxH - ah) / 2);
     const right = W - aw - left;
     const bottom = H - ah - top;
-    // fundo: a própria arte espelhada nas bordas e desfocada (continua as cores sem repetir detalhes)
+    // background: the art itself mirrored at the edges and blurred (continues the colors without repeating details)
     const bg = await sharp(art.data)
       .extend({ top, bottom, left, right, extendWith: 'mirror' })
       .blur(45)

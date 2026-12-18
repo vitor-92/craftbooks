@@ -7,6 +7,8 @@ import { DEFAULT_PRINT_COST } from './kdp.js';
 import { DEFAULT_FINANCE } from './money.js';
 import { getCategory } from './categories.js';
 import type { AppConfig, CategoryId, Project } from './types.js';
+import { syncProjectCounts } from './counts.js';
+import { resetLangCache, t } from './i18n.js';
 
 export const newId = (prefix = '') => prefix + crypto.randomBytes(5).toString('hex');
 export const now = () => new Date().toISOString();
@@ -16,6 +18,7 @@ fs.mkdirSync(PROJECTS, { recursive: true });
 // ---------- config ----------
 const CONFIG_FILE = path.join(DATA, 'config.json');
 const DEFAULT_CONFIG: AppConfig = {
+  language: 'en',
   imageProvider: 'codex',
   codexPath: 'auto',
   codexModel: '',
@@ -45,13 +48,14 @@ export function getConfig(): AppConfig {
 export function saveConfig(patch: Partial<AppConfig>): AppConfig {
   const cfg = { ...getConfig(), ...patch };
   writeJsonAtomic(CONFIG_FILE, cfg);
+  resetLangCache();
   return cfg;
 }
 
-// ---------- projetos ----------
+// ---------- projects ----------
 const locks = new Map<string, Promise<unknown>>();
 
-/** Serializa alterações por projeto (jobs e API mexem no mesmo JSON). */
+/** Serializes changes per project (jobs and the API touch the same JSON). */
 export async function mutateProject<T>(id: string, fn: (p: Project) => T | Promise<T>): Promise<T> {
   const prev = locks.get(id) ?? Promise.resolve();
   let release!: () => void;
@@ -61,6 +65,7 @@ export async function mutateProject<T>(id: string, fn: (p: Project) => T | Promi
   try {
     const p = readProject(id);
     const out = await fn(p);
+    syncProjectCounts(p); // drawing count in the texts follows the book
     p.updatedAt = now();
     writeJsonAtomic(path.join(projectDir(id), 'project.json'), p);
     return out;
@@ -71,12 +76,16 @@ export async function mutateProject<T>(id: string, fn: (p: Project) => T | Promi
 
 export function readProject(id: string): Project {
   const file = path.join(projectDir(id), 'project.json');
-  if (!fs.existsSync(file)) throw Object.assign(new Error('projeto não encontrado'), { status: 404 });
+  if (!fs.existsSync(file)) throw Object.assign(new Error(t('project not found')), { status: 404 });
   const p: Project = JSON.parse(fs.readFileSync(file, 'utf8'));
-  // migração de projetos antigos
+  // migrate older projects
   if (p.book.ageRange === undefined) p.book.ageRange = defaultAgeRange(p.book.audience);
   if (p.cover.ageBadge === undefined) p.cover.ageBadge = p.book.audience !== 'adults';
   if (!p.cover.badgeColor) p.cover.badgeColor = '#FF5C8A';
+  if (p.cover.countBadge === undefined) p.cover.countBadge = true;
+  if (!p.cover.countBadgeColor) p.cover.countBadgeColor = '#FFB020';
+  // caption under the drawing is off by default (only on if the user ticks it)
+  if (p.book.extras.captions === undefined) p.book.extras.captions = false;
   return p;
 }
 
@@ -100,7 +109,7 @@ function slugify(s: string) {
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/^-|-$/g, '')
-      .slice(0, 40) || 'livro'
+      .slice(0, 40) || 'book'
   );
 }
 
@@ -132,7 +141,7 @@ export function createProject(input: { name: string; category?: CategoryId; them
       targetPages: cat.defaults.targetPages,
       lineThreshold: true,
       safeMargin: 0.5,
-      extras: { titlePage: true, copyrightPage: true, belongsTo: true, testColors: true, thankYou: true, backText: '' },
+      extras: { titlePage: true, copyrightPage: true, belongsTo: true, testColors: true, thankYou: true, backText: '', captions: false },
       year: new Date().getFullYear(),
     },
     references: [],
@@ -144,6 +153,8 @@ export function createProject(input: { name: string; category?: CategoryId; them
       overlayTitle: false,
       ageBadge: cat.defaults.audience !== 'adults',
       badgeColor: '#FF5C8A',
+      countBadge: true,
+      countBadgeColor: '#FFB020',
       backColor: '#FFF6E5',
       backText: '',
       textColor: '#2B2238',

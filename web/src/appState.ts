@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useState } from 'react';
 import type { Job, Meta, ProjectSummaryItem } from './api';
 
-// ------------------------------------------------------------------ roteamento por hash
+// ------------------------------------------------------------------ hash routing
 export function useRoute() {
   const [hash, setHash] = useState(location.hash);
   useEffect(() => {
@@ -13,7 +13,7 @@ export function useRoute() {
 }
 export const go = (path: string) => (location.hash = '/' + path);
 
-// ------------------------------------------------------------------ estado global
+// ------------------------------------------------------------------ global state
 export interface AppState {
   meta: Meta | null;
   reloadMeta: () => void;

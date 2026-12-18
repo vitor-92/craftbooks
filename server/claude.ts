@@ -1,22 +1,23 @@
-// Ponte com o Claude Code local (CLI `claude`, modo headless `-p`).
-// O Claude usa a sua assinatura/login local e os servidores MCP do seu usuário —
-// incluindo o `everygen` (OAuth feito uma vez via `/mcp` no Claude Code).
+// Bridge to the local Claude Code (CLI `claude`, headless mode `-p`).
+// Claude uses your local subscription/login and your user's MCP servers,
+// including `everygen` (OAuth done once via `/mcp` in Claude Code).
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { getConfig } from './store.js';
+import { t } from './i18n.js';
 
 export interface ClaudeRunOptions {
   prompt: string;
   cwd: string;
   model?: string;
-  /** Ferramentas liberadas sem pedir permissão (ex.: ["Read", "mcp__everygen"]). */
+  /** Tools allowed without asking for permission (e.g. ["Read", "mcp__everygen"]). */
   allowedTools?: string[];
-  /** true = carrega MCPs do usuário (EveryGen). false = sem MCP (mais rápido p/ texto). */
+  /** true = load the user's MCP servers (EveryGen). false = no MCP (faster for text). */
   useMcp?: boolean;
-  /** Nome de um servidor MCP obrigatório: aborta cedo se não estiver conectado. */
+  /** Name of a required MCP server: abort early if it is not connected. */
   requireMcp?: string;
-  /** Diretórios extras que o Claude pode ler. */
+  /** Extra directories Claude may read. */
   addDirs?: string[];
   timeoutMs?: number;
   onLog?: (line: string) => void;
@@ -32,7 +33,7 @@ export interface ClaudeRunResult {
 
 let cachedExe: { cmd: string; shell: boolean } | null = null;
 
-/** Resolve o executável real (evita `shell: true` com o shim .cmd no Windows). */
+/** Resolves the real executable (avoids `shell: true` with the .cmd shim on Windows). */
 export function resolveClaude(): { cmd: string; shell: boolean } {
   const configured = getConfig().claudePath || 'claude';
   if (configured !== 'claude') return { cmd: configured, shell: /\.(cmd|bat)$/i.test(configured) };
@@ -68,7 +69,7 @@ export function runClaude(opts: ClaudeRunOptions): Promise<ClaudeRunResult> {
       windowsHide: true,
       env: {
         ...process.env,
-        // conectores do claude.ai (HeyGen, Docs…) não são necessários aqui e deixam o boot lento
+        // claude.ai connectors (HeyGen, Docs…) are not needed here and slow down startup
         ENABLE_CLAUDEAI_MCP_SERVERS: 'false',
         MCP_TIMEOUT: '60000',
       },
@@ -79,7 +80,7 @@ export function runClaude(opts: ClaudeRunOptions): Promise<ClaudeRunResult> {
     let fatal: Error | null = null;
     const texts: string[] = [];
     const timer = setTimeout(() => {
-      opts.onLog?.('⏱ tempo esgotado, encerrando Claude');
+      opts.onLog?.(t('⏱ timed out, stopping Claude'));
       child.kill();
     }, opts.timeoutMs ?? cfg.timeoutMinutes * 60_000);
     opts.signal?.addEventListener('abort', () => child.kill());
@@ -95,7 +96,7 @@ export function runClaude(opts: ClaudeRunOptions): Promise<ClaudeRunResult> {
         try {
           handleEvent(JSON.parse(line));
         } catch {
-          /* linha não-JSON */
+          /* non-JSON line */
         }
       }
     });
@@ -113,21 +114,21 @@ export function runClaude(opts: ClaudeRunOptions): Promise<ClaudeRunResult> {
         }
       } else if (ev.type === 'user') {
         for (const block of ev.message?.content ?? []) {
-          if (block.type === 'tool_result' && block.is_error) opts.onLog?.(`⚠ erro de ferramenta: ${oneLine(stringify(block.content), 200)}`);
+          if (block.type === 'tool_result' && block.is_error) opts.onLog?.(t('⚠ tool error: {msg}', { msg: oneLine(stringify(block.content), 200) }));
         }
       } else if (ev.type === 'system' && ev.subtype === 'init') {
         const servers: { name: string; status: string }[] = ev.mcp_servers ?? [];
         const mcp = servers.map((s) => `${s.name}:${s.status}`).join(', ');
-        opts.onLog?.(`▶ Claude iniciado (${ev.model ?? ''})${mcp ? ` — MCP ${mcp}` : ''}`);
+        opts.onLog?.(t('▶ Claude started ({model})', { model: ev.model ?? '' }) + (mcp ? ` — MCP ${mcp}` : ''));
         if (opts.requireMcp) {
           const srv = servers.find((s) => s.name === opts.requireMcp);
           if (!srv || srv.status !== 'connected') {
             fatal = new Error(
               !srv
-                ? `O servidor MCP "${opts.requireMcp}" não está configurado no Claude Code. Rode: claude mcp add --scope user --transport http ${opts.requireMcp} https://everygen-ai.com/api/mcp`
+                ? t('The MCP server "{name}" is not configured in Claude Code. Run: claude mcp add --scope user --transport http {name} https://everygen-ai.com/api/mcp', { name: opts.requireMcp })
                 : srv.status === 'needs-auth'
-                  ? `A EveryGen precisa de login: abra um terminal, rode "claude", digite /mcp, escolha "${opts.requireMcp}" e clique em Authenticate.`
-                  : `MCP "${opts.requireMcp}" com status "${srv.status}". Verifique com "claude mcp list".`,
+                  ? t('EveryGen needs a login: open a terminal, run "claude", type /mcp, choose "{name}" and click Authenticate.', { name: opts.requireMcp })
+                  : t('MCP "{name}" has status "{status}". Check it with "claude mcp list".', { name: opts.requireMcp, status: srv.status }),
             );
             child.kill();
           }
@@ -144,29 +145,29 @@ export function runClaude(opts: ClaudeRunOptions): Promise<ClaudeRunResult> {
 
     child.on('error', (err) => {
       clearTimeout(timer);
-      reject(new Error(`Não consegui executar o Claude Code (${cmd}): ${err.message}. Instale com "npm i -g @anthropic-ai/claude-code" ou ajuste o caminho em Config.`));
+      reject(new Error(t('Could not run Claude Code ({cmd}): {msg}. Install it with "npm i -g @anthropic-ai/claude-code" or set the path in Settings.', { cmd, msg: err.message })));
     });
     child.on('close', (code) => {
       clearTimeout(timer);
       if (fatal) return reject(fatal);
       if (final) return resolve(final);
-      reject(new Error(`Claude terminou sem resultado (código ${code}). ${oneLine(stderr, 400)}`));
+      reject(new Error(`${t('Claude finished without a result (exit code {code}).', { code: String(code) })} ${oneLine(stderr, 400)}`));
     });
     child.stdin.end(opts.prompt, 'utf8');
   });
 }
 
-/** Extrai o último objeto JSON da resposta (bloco ```json ou chaves balanceadas). */
+/** Extracts the last JSON object from the reply (```json block or balanced braces). */
 export function extractJson<T = any>(text: string): T {
   const fences = [...text.matchAll(/```(?:json)?\s*([\s\S]*?)```/g)].map((m) => m[1]);
   for (const f of fences.reverse()) {
     try {
       return JSON.parse(f);
     } catch {
-      /* tenta o próximo */
+      /* try the next one */
     }
   }
-  // varre do fim procurando um objeto balanceado
+  // scan from the end looking for a balanced object
   for (let end = text.lastIndexOf('}'); end >= 0; end = text.lastIndexOf('}', end - 1)) {
     let depth = 0;
     for (let s = end; s >= 0; s--) {
@@ -181,7 +182,7 @@ export function extractJson<T = any>(text: string): T {
       }
     }
   }
-  throw new Error(`Resposta do Claude sem JSON válido: ${oneLine(text, 300)}`);
+  throw new Error(t('Claude reply has no valid JSON: {text}', { text: oneLine(text, 300) }));
 }
 
 const shortTool = (n: string) => n.replace(/^mcp__[^_]+(?:_[^_]+)*?__/, '');

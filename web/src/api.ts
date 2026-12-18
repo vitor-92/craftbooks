@@ -1,11 +1,14 @@
+import { t } from './i18n';
 import type { AppConfig, Job, Project } from '../../server/types';
 import type { TrimSize } from '../../server/kdp';
 export type { AppConfig, Job, Project, Page, PageStatus, Reference } from '../../server/types';
 export type { TrimSize } from '../../server/kdp';
 
 export interface Meta {
+  language: 'en' | 'pt';
+  languages: { id: 'en' | 'pt'; label: string }[];
   provider: 'codex' | 'everygen';
-  codex: { ok: boolean; exe?: string; message: string } | null;
+  codex: { ok: boolean; exe?: string; message: string; accounts?: { label: string; plan?: string; limitedUntil?: number }[] } | null;
   categories: { id: string; label: string; short: string; enabled: boolean; description: string }[];
   trims: TrimSize[];
   styles: { id: string; label: string; audience: string; prompt: string }[];
@@ -21,6 +24,8 @@ export interface ProjectSummaryItem {
   category: string;
   title: string;
   theme: string;
+  audience: string;
+  style: string;
   updatedAt: string;
   pages: number;
   done: number;
@@ -63,7 +68,7 @@ export interface Summary {
     high: number;
     royalty: number;
     rate: number;
-    basis: 'mercado' | 'custo';
+    basis: 'market' | 'cost';
     drawings: number;
     pages: number;
     threshold: { price: number; royalty: number };
@@ -81,7 +86,7 @@ async function req<T>(method: string, url: string, body?: unknown): Promise<T> {
   }
   const res = await fetch(url, init);
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error((data as any).error ?? `Erro ${res.status}`);
+  if (!res.ok) throw new Error((data as any).error ?? t('Error {status}', { status: res.status }));
   return data as T;
 }
 

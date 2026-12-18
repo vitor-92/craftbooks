@@ -4,6 +4,11 @@ import { useApp } from '../appState';
 import { FilePick, Icon, Modal, StatusChip, useAction, useToast, usd } from '../components/ui';
 import { IpBanner } from './ProjectView';
 import { useProject } from './projectState';
+import { t } from '../i18n';
+
+// IP-scan locations shown on this tab (`where` comes from the server, in either UI language)
+const PAGE_WHERE = /^(page|p\u00e1gina) \d/i;
+const BOOK_WHERE = ['theme', 'style notes', 'tema', 'notas de estilo'];
 
 export function PagesTab() {
   const { p, set, startJob } = useProject();
@@ -32,9 +37,9 @@ export function PagesTab() {
   };
   const generate = (ids: string[]) => {
     if (!ids.length) return;
-    const est = perImage ? ` (~${perImage * ids.length} créditos)` : '';
-    if (ids.length > 3 && !confirm(`Gerar ${ids.length} página(s) ${codex ? 'no Codex' : 'na EveryGen'}${est}?`)) return;
-    startJob('generate-pages', { pageIds: ids }, `${ids.length} página(s) na fila${est}`);
+    const est = perImage ? ` ${t('(~{n} credits)', { n: perImage * ids.length })}` : '';
+    if (ids.length > 3 && !confirm(t(codex ? 'Generate {n} pages in Codex{est}?' : 'Generate {n} pages in EveryGen{est}?', { n: ids.length, est }))) return;
+    startJob('generate-pages', { pageIds: ids }, ids.length === 1 ? t('1 page queued{est}', { est }) : t('{n} pages queued{est}', { n: ids.length, est }));
     setSel(new Set());
   };
   const move = (idx: number, dir: -1 | 1) => {
@@ -49,59 +54,59 @@ export function PagesTab() {
     <div>
       <div className="toolbar">
         <button className="btn magic" onClick={() => setPlanning(true)}>
-          <Icon name="plus" /> Adicionar páginas
+          <Icon name="plus" /> {t('Add pages')}
         </button>
         <button className="btn" onClick={() => setAdding(true)}>
-          <Icon name="plus" /> Página manual
+          <Icon name="plus" /> {t('Manual page')}
         </button>
         <span className="rail-sep" style={{ width: 1, height: 24, margin: '0 4px' }} />
         <button className="btn primary" disabled={!pending.length} onClick={() => generate(pending.map((x) => x.id))}>
-          <Icon name="image" /> Gerar pendentes ({pending.length})
+          <Icon name="image" /> {t('Generate pending ({n})', { n: pending.length })}
         </button>
         {selected.length > 0 && (
           <>
             <button className="btn" onClick={() => generate(selected.filter((x) => !busy(x)).map((x) => x.id))}>
-              <Icon name="refresh" /> Gerar selecionadas ({selected.length})
+              <Icon name="refresh" /> {t('Generate selected ({n})', { n: selected.length })}
             </button>
             <button className="btn" onClick={() => run(() => api.bulkPages(p.id, 'approve', [...sel]).then(set)).then(() => setSel(new Set()))}>
-              <Icon name="check" /> Aprovar
+              <Icon name="check" /> {t('Approve')}
             </button>
             <button
               className="btn danger"
-              onClick={() => confirm(`Excluir ${selected.length} página(s)?`) && run(() => api.bulkPages(p.id, 'delete', [...sel]).then(set)).then(() => setSel(new Set()))}
+              onClick={() => confirm(selected.length === 1 ? t('Delete 1 page?') : t('Delete {n} pages?', { n: selected.length })) && run(() => api.bulkPages(p.id, 'delete', [...sel]).then(set)).then(() => setSel(new Set()))}
             >
               <Icon name="trash" />
             </button>
             <button className="btn ghost" onClick={() => setSel(new Set())}>
-              limpar seleção
+              {t('clear selection')}
             </button>
           </>
         )}
         <span className="spacer" />
         <select className="select" style={{ width: 170 }} value={filter} onChange={(e) => setFilter(e.target.value as any)}>
-          <option value="all">Todas ({p.pages.length})</option>
-          <option value="pending">Sem imagem</option>
-          <option value="review">Para revisar ({p.pages.filter((x) => x.status === 'done').length})</option>
-          <option value="approved">Aprovadas ({p.pages.filter((x) => x.status === 'approved').length})</option>
-          <option value="error">Com erro ({p.pages.filter((x) => x.status === 'error').length})</option>
+          <option value="all">{t('All ({n})', { n: p.pages.length })}</option>
+          <option value="pending">{t('No image')}</option>
+          <option value="review">{t('To review ({n})', { n: p.pages.filter((x) => x.status === 'done').length })}</option>
+          <option value="approved">{t('Approved ({n})', { n: p.pages.filter((x) => x.status === 'approved').length })}</option>
+          <option value="error">{t('With errors ({n})', { n: p.pages.filter((x) => x.status === 'error').length })}</option>
         </select>
         <button className="btn ghost sm" onClick={() => setSel(new Set(visible.map((x) => x.id)))}>
-          selecionar todas
+          {t('select all')}
         </button>
       </div>
 
-      <IpBanner filter={(w) => w.startsWith('página') || w === 'tema' || w === 'notas de estilo'} />
+      <IpBanner filter={(w) => PAGE_WHERE.test(w) || BOOK_WHERE.includes(w)} />
       {perImage != null && (
         <div className="hint" style={{ marginBottom: 12 }}>
-          Custo estimado: ~{perImage} créditos/imagem · meta de {p.book.targetPages} desenhos ≈ {perImage * p.book.targetPages} créditos (+ capa). Dica: gere 1–2 primeiro e confira o estilo.
+          {t('Estimated cost: ~{per} credits/image · target of {target} drawings ≈ {total} credits (+ cover). Tip: generate 1–2 first and check the style.', { per: perImage, target: p.book.targetPages, total: perImage * p.book.targetPages })}
         </div>
       )}
 
       {p.pages.length === 0 ? (
         <div className="empty">
-          <p>Nenhuma página ainda.</p>
+          <p>{t('No pages yet.')}</p>
           <button className="btn magic" onClick={() => setPlanning(true)}>
-            <Icon name="sparkle" /> Deixar o Claude planejar {p.book.targetPages} páginas
+            <Icon name="sparkle" /> {t('Let Claude plan {n} pages', { n: p.book.targetPages })}
           </button>
         </div>
       ) : (
@@ -115,44 +120,44 @@ export function PagesTab() {
                 {pg.image ? (
                   <div className="pimg" onClick={() => setViewing(idx)}>
                     <img src={fileUrl(p.id, pg.image, 420)} alt="" loading="lazy" />
-                    {busy(pg) && <div className="ovl pulse">gerando nova versão…</div>}
+                    {busy(pg) && <div className="ovl pulse">{t('generating new version…')}</div>}
                   </div>
                 ) : (
-                  <div className="pimg placeholder">{busy(pg) ? <div className="ovl pulse">{pg.status === 'queued' ? 'na fila…' : 'desenhando…'}</div> : <span>{pg.caption || 'sem imagem'}</span>}</div>
+                  <div className="pimg placeholder">{busy(pg) ? <div className="ovl pulse">{pg.status === 'queued' ? t('queued…') : t('drawing…')}</div> : <span>{pg.caption || t('no image')}</span>}</div>
                 )}
                 <div className="pbody">
                   <div className="row between">
                     <StatusChip status={pg.status} />
                     {pg.versions.length > 1 && (
-                      <div className="versions" title="versões">
+                      <div className="versions" title={t('versions')}>
                         {pg.versions.map((v) => (
                           <button key={v.file} className={v.file === pg.image ? 'on' : ''} onClick={() => api.patchPage(p.id, pg.id, { image: v.file }).then(set)} />
                         ))}
                       </div>
                     )}
                   </div>
-                  <div className="pprompt" title="clique para editar" onClick={() => setEditing(pg)}>
+                  <div className="pprompt" title={t('click to edit')} onClick={() => setEditing(pg)}>
                     {pg.caption ? <b>{pg.caption} · </b> : null}
                     {pg.prompt}
                   </div>
                   {pg.error && <div className="perr">{pg.error}</div>}
                   <div className="pactions">
-                    <button className="btn xs" disabled={busy(pg)} onClick={() => generate([pg.id])} title="Gerar imagem">
-                      <Icon name={pg.image ? 'refresh' : 'image'} /> {pg.image ? 'refazer' : 'gerar'}
+                    <button className="btn xs" disabled={busy(pg)} onClick={() => generate([pg.id])} title={t('Generate image')}>
+                      <Icon name={pg.image ? 'refresh' : 'image'} /> {pg.image ? t('redo') : t('generate')}
                     </button>
                     {pg.image && (
-                      <button className={`btn xs ${pg.status === 'approved' ? '' : 'ghost'}`} onClick={() => api.patchPage(p.id, pg.id, { status: pg.status === 'approved' ? 'done' : 'approved' }).then(set)} title="Aprovar para o livro">
-                        <Icon name="check" /> {pg.status === 'approved' ? 'ok' : 'aprovar'}
+                      <button className={`btn xs ${pg.status === 'approved' ? '' : 'ghost'}`} onClick={() => api.patchPage(p.id, pg.id, { status: pg.status === 'approved' ? 'done' : 'approved' }).then(set)} title={t('Approve for the book')}>
+                        <Icon name="check" /> {pg.status === 'approved' ? 'ok' : t('approve')}
                       </button>
                     )}
-                    <FilePick className="btn xs ghost" accept="image/*" onFiles={([f]) => run(() => api.uploadPage(p.id, pg.id, f).then(set), 'Imagem enviada')}>
+                    <FilePick className="btn xs ghost" accept="image/*" onFiles={([f]) => run(() => api.uploadPage(p.id, pg.id, f).then(set), t('Image uploaded'))}>
                       <Icon name="upload" />
                     </FilePick>
                     <span className="spacer" />
-                    <button className="btn xs ghost" onClick={() => move(idx, -1)} title="mover para trás">
+                    <button className="btn xs ghost" onClick={() => move(idx, -1)} title={t('move back')}>
                       <Icon name="up" />
                     </button>
-                    <button className="btn xs ghost" onClick={() => move(idx, 1)} title="mover para frente">
+                    <button className="btn xs ghost" onClick={() => move(idx, 1)} title={t('move forward')}>
                       <Icon name="down" />
                     </button>
                   </div>
@@ -187,67 +192,71 @@ function PlanModal({ onClose }: { onClose: () => void }) {
   const codex = meta?.provider !== 'everygen';
   return (
     <Modal
-      title="Adicionar páginas"
+      title={t('Add pages')}
       onClose={onClose}
       wide
       footer={
         <>
           <button className="btn ghost" onClick={onClose}>
-            Cancelar
+            {t('Cancel')}
           </button>
           <button
             className="btn magic"
             onClick={() => {
-              startJob('plan-pages', { count, hint, thenGenerate }, thenGenerate ? `Claude criando ${count} cenas; depois o ${codex ? 'Codex' : 'gerador'} desenha…` : 'Claude planejando as páginas…');
+              startJob('plan-pages', { count, hint, thenGenerate }, thenGenerate
+                  ? t(codex ? 'Claude creating {n} scenes; then Codex draws them…' : 'Claude creating {n} scenes; then the generator draws them…', { n: count })
+                  : t('Claude planning the pages…'));
               onClose();
             }}
           >
-            <Icon name="sparkle" /> Adicionar {count} página{count > 1 ? 's' : ''}
+            <Icon name="sparkle" /> {count > 1 ? t('Add {n} pages', { n: count }) : t('Add 1 page')}
           </button>
         </>
       }
     >
       <p className="muted" style={{ margin: 0 }}>
-        O livro tem <b>{current}</b> desenho{current === 1 ? '' : 's'}. O Claude cria cenas novas no mesmo universo de <b>“{p.book.theme || p.book.title}”</b>, sem repetir as que já existem.
+        {t('The book has')} <b>{current}</b> {current === 1 ? t('drawing.') : t('drawings.')} {t('Claude creates new scenes in the same world as')}{' '}
+        <b>“{p.book.theme || p.book.title}”</b>
+        {t(', without repeating the existing ones.')}
       </p>
       <div className="field">
-        <label>Completar o livro até</label>
+        <label>{t('Fill the book up to')}</label>
         <div className="grow-opts">
           {options.map((g) => (
             <button key={g.drawings} className={`grow-opt ${target === g.drawings ? 'on' : ''}`} onClick={() => setTarget(g.drawings)}>
               <b>
-                {g.drawings} desenhos {g.drawings === 50 && <span className="chip" style={{ marginLeft: 4 }}>★ recomendado</span>}
+                {t('{n} drawings', { n: g.drawings })} {g.drawings === 50 && <span className="chip" style={{ marginLeft: 4 }}>{t('★ recommended')}</span>}
               </b>
               <span>
-                {g.pages} pág. · impressão {usd(g.cost)}
+                {t('{pages} pp. · printing {cost}', { pages: g.pages, cost: usd(g.cost) })}
               </span>
               <span className="good">
-                {usd(g.price)} → {usd(g.royalty)}/venda ({Math.round(g.rate * 100)}%)
+                {t('{price} → {royalty}/sale ({pct}%)', { price: usd(g.price), royalty: usd(g.royalty), pct: Math.round(g.rate * 100) })}
               </span>
             </button>
           ))}
           <div className="grow-opt custom">
-            <b>Outro total</b>
+            <b>{t('Other total')}</b>
             <input className="input" type="number" min={current + 1} max={current + 80} value={target} onChange={(e) => setTarget(Number(e.target.value) || current + 1)} />
           </div>
         </div>
         <div className="hint">
-          Vai adicionar <b>{count}</b> página{count > 1 ? 's' : ''}.{' '}
-          {sim && sim.pages <= 108 ? 'Até 108 páginas a impressão custa o mesmo.' : sim ? 'Passa de 108 páginas: a impressão sobe uns centavos por desenho.' : ''}
+          {t('Will add')} <b>{count}</b> {count > 1 ? t('pages.') : t('page.')}{' '}
+          {sim && sim.pages <= 108 ? t('Up to 108 pages the printing costs the same.') : sim ? t('Over 108 pages: printing goes up a few cents per drawing.') : ''}
         </div>
       </div>
       <div className="field">
-        <label>Direcionamento (opcional)</label>
-        <textarea className="input" rows={2} value={hint} onChange={(e) => setHint(e.target.value)} placeholder="ex.: mais bichinhos diferentes (raposa, coruja, panda), algumas cenas com dois amigos juntos, menos corações" />
+        <label>{t('Direction (optional)')}</label>
+        <textarea className="input" rows={2} value={hint} onChange={(e) => setHint(e.target.value)} placeholder={t('e.g. more different animals (fox, owl, panda), some scenes with two friends together, fewer hearts')} />
       </div>
       <label className="check">
         <input type="checkbox" checked={thenGenerate} onChange={(e) => setThenGenerate(e.target.checked)} />
         <span>
-          Gerar as imagens logo em seguida
+          {t('Generate the images right after')}
           <div className="hint">
             {thenGenerate
-              ? `O ${codex ? 'Codex' : 'gerador'} desenha tudo em seguida (~${minutes} min). Depois é só revisar e aprovar.`
-              : 'Só cria os prompts: você revisa e gera depois com “Gerar pendentes”.'}
+              ? t(codex ? 'Codex draws everything right after (~{min} min). Then just review and approve.' : 'The generator draws everything right after (~{min} min). Then just review and approve.', { min: minutes })
+              : t('Only creates the prompts: you review them and generate later with “Generate pending”.')}
           </div>
         </span>
       </label>
@@ -262,12 +271,12 @@ function AddModal({ onClose }: { onClose: () => void }) {
   const lines = text.split('\n').map((l) => l.trim()).filter(Boolean);
   return (
     <Modal
-      title="Adicionar páginas"
+      title={t('Add pages')}
       onClose={onClose}
       footer={
         <>
           <button className="btn ghost" onClick={onClose}>
-            Cancelar
+            {t('Cancel')}
           </button>
           <button
             className="btn primary"
@@ -286,15 +295,15 @@ function AddModal({ onClose }: { onClose: () => void }) {
               ).then(onClose)
             }
           >
-            Adicionar {lines.length || ''}
+            {lines.length ? t('Add {n}', { n: lines.length }) : t('Add')}
           </button>
         </>
       }
     >
       <div className="field">
-        <label>Uma página por linha (opcional: “prompt | legenda”)</label>
+        <label>{t('One page per line (optional: “prompt | caption”)')}</label>
         <textarea className="textarea" rows={8} autoFocus value={text} onChange={(e) => setText(e.target.value)} placeholder={'a baby elephant splashing water in a pond | Elephant\na fox reading a book under a mushroom'} />
-        <div className="hint">Prompts em inglês funcionam melhor. Estilo e regras de line art são adicionados automaticamente.</div>
+        <div className="hint">{t('Prompts in English work best. Style and line-art rules are added automatically.')}</div>
       </div>
     </Modal>
   );
@@ -309,30 +318,30 @@ function EditModal({ page, onClose }: { page: Page; onClose: () => void }) {
   useEffect(() => void api.pagePrompt(p.id, page.id).then((r) => setFull(r.prompt)), [p.id, page.id]);
   return (
     <Modal
-      title="Editar página"
+      title={t('Edit page')}
       onClose={onClose}
       footer={
         <>
           <button className="btn ghost" onClick={onClose}>
-            Cancelar
+            {t('Cancel')}
           </button>
           <button className="btn primary" onClick={() => run(() => api.patchPage(p.id, page.id, { prompt, caption }).then(set)).then(onClose)}>
-            Salvar
+            {t('Save')}
           </button>
         </>
       }
     >
       <div className="field">
-        <label>Cena (prompt)</label>
+        <label>{t('Scene (prompt)')}</label>
         <textarea className="textarea" rows={4} value={prompt} onChange={(e) => setPrompt(e.target.value)} />
       </div>
       <div className="field">
-        <label>Legenda impressa na página (opcional)</label>
-        <input className="input" value={caption} onChange={(e) => setCaption(e.target.value)} placeholder="ex.: Happy Turtle" />
+        <label>{t('Caption printed on the page (optional)')}</label>
+        <input className="input" value={caption} onChange={(e) => setCaption(e.target.value)} placeholder={t('e.g. {example}', { example: 'Happy Turtle' })} />
       </div>
       {full && (
         <div className="field">
-          <label>Prompt final enviado ao gerador de imagem</label>
+          <label>{t('Final prompt sent to the image generator')}</label>
           <div className="mono" style={{ background: 'var(--rail)', padding: 10, borderRadius: 8, color: 'var(--text-2)' }}>
             {full}
           </div>
@@ -350,7 +359,7 @@ function Lightbox({ index, setIndex, onRegenerate }: { index: number; setIndex: 
   const [caption, setCaption] = useState(pg.caption ?? '');
   const [change, setChange] = useState('');
   const [thinking, setThinking] = useState(false);
-  // troca de página: volta para o texto salvo
+  // page changed: go back to the saved text
   useEffect(() => {
     setPrompt(pg.prompt);
     setCaption(pg.caption ?? '');
@@ -374,10 +383,10 @@ function Lightbox({ index, setIndex, onRegenerate }: { index: number; setIndex: 
   };
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
-      // atalhos não valem enquanto digita
-      const t = e.target as HTMLElement | null;
-      if (t && (t.tagName === 'TEXTAREA' || t.tagName === 'INPUT')) {
-        if (e.key === 'Escape') t.blur();
+      // no shortcuts while typing
+      const el = e.target as HTMLElement | null;
+      if (el && (el.tagName === 'TEXTAREA' || el.tagName === 'INPUT')) {
+        if (e.key === 'Escape') el.blur();
         return;
       }
       if (e.key === 'Escape') setIndex(null);
@@ -391,34 +400,34 @@ function Lightbox({ index, setIndex, onRegenerate }: { index: number; setIndex: 
   return (
     <div className="modal-bg" onMouseDown={(e) => e.target === e.currentTarget && setIndex(null)}>
       <div className="modal lightbox">
-        <div className="lb-img">{pg.image ? <img src={fileUrl(p.id, pg.image, 1200)} alt="" /> : <span style={{ color: '#666' }}>sem imagem</span>}</div>
+        <div className="lb-img">{pg.image ? <img src={fileUrl(p.id, pg.image, 1200)} alt="" /> : <span style={{ color: '#666' }}>{t('no image')}</span>}</div>
         <div className="lb-side">
           <div className="row between">
-            <b>Página {index + 1} de {p.pages.length}</b>
+            <b>{t('Page {n} of {total}', { n: index + 1, total: p.pages.length })}</b>
             <button className="btn ghost icon" onClick={() => setIndex(null)}>
               <Icon name="x" />
             </button>
           </div>
           <StatusChip status={pg.status} />
           <div className="lb-edit">
-            <input className="input" value={caption} onChange={(e) => setCaption(e.target.value)} placeholder="legenda (opcional)" />
+            <input className="input" value={caption} onChange={(e) => setCaption(e.target.value)} placeholder={t('caption (optional)')} />
             <textarea className="input" rows={5} value={prompt} onChange={(e) => setPrompt(e.target.value)} />
             <div className="row" style={{ gap: 6 }}>
-              <input className="input" style={{ flex: 1, fontSize: 12 }} value={change} onChange={(e) => setChange(e.target.value)} placeholder="o que mudar? (opcional)" onKeyDown={(e) => e.key === 'Enter' && !thinking && rewrite()} />
-              <button className="btn sm magic" disabled={thinking} onClick={rewrite} title={change ? 'O Claude ajusta a descrição com o seu pedido' : 'O Claude cria outra cena para esta página'}>
-                <Icon name="sparkle" /> {thinking ? 'pensando…' : change ? 'Ajustar' : 'Nova descrição'}
+              <input className="input" style={{ flex: 1, fontSize: 12 }} value={change} onChange={(e) => setChange(e.target.value)} placeholder={t('what to change? (optional)')} onKeyDown={(e) => e.key === 'Enter' && !thinking && rewrite()} />
+              <button className="btn sm magic" disabled={thinking} onClick={rewrite} title={change ? t('Claude adjusts the description to your request') : t('Claude creates another scene for this page')}>
+                <Icon name="sparkle" /> {thinking ? t('thinking…') : change ? t('Adjust') : t('New description')}
               </button>
             </div>
             {dirty && (
               <div className="row" style={{ gap: 6 }}>
                 <button className="btn sm primary" disabled={busyGen} onClick={() => save().then(() => onRegenerate(pg.id))}>
-                  <Icon name="refresh" /> Salvar e refazer
+                  <Icon name="refresh" /> {t('Save and redo')}
                 </button>
                 <button className="btn sm" onClick={save}>
-                  Só salvar
+                  {t('Just save')}
                 </button>
                 <button className="btn sm ghost" onClick={() => (setPrompt(pg.prompt), setCaption(pg.caption ?? ''))}>
-                  desfazer
+                  {t('undo')}
                 </button>
               </div>
             )}
@@ -426,7 +435,7 @@ function Lightbox({ index, setIndex, onRegenerate }: { index: number; setIndex: 
           {pg.widthPx ? <div className="hint">{pg.widthPx} × {pg.heightPx}px</div> : null}
           {pg.versions.length > 0 && (
             <>
-              <div className="label">Versões</div>
+              <div className="label">{t('Versions')}</div>
               <div className="thumbs">
                 {pg.versions.map((v) => (
                   <button key={v.file} className={v.file === pg.image ? 'on' : ''} onClick={() => api.patchPage(p.id, pg.id, { image: v.file }).then(set)} title={`${v.source}${v.model ? ' · ' + v.model : ''}`}>
@@ -439,20 +448,20 @@ function Lightbox({ index, setIndex, onRegenerate }: { index: number; setIndex: 
           <div className="row">
             {pg.image && (
               <button className={`btn ${pg.status === 'approved' ? '' : 'primary'}`} onClick={() => api.patchPage(p.id, pg.id, { status: pg.status === 'approved' ? 'done' : 'approved' }).then(set)}>
-                <Icon name="check" /> {pg.status === 'approved' ? 'Desaprovar' : 'Aprovar (A)'}
+                <Icon name="check" /> {pg.status === 'approved' ? t('Unapprove') : t('Approve (A)')}
               </button>
             )}
-            <button className="btn" onClick={() => onRegenerate(pg.id)} disabled={busyGen} title="Gera outra versão com a descrição salva">
-              <Icon name="refresh" /> {busyGen ? 'Gerando…' : 'Refazer'}
+            <button className="btn" onClick={() => onRegenerate(pg.id)} disabled={busyGen} title={t('Generates another version with the saved description')}>
+              <Icon name="refresh" /> {busyGen ? t('Generating…') : t('Redo')}
             </button>
           </div>
           <div className="spacer" />
           <div className="row between">
             <button className="btn sm" disabled={index === 0} onClick={() => setIndex(index - 1)}>
-              ← anterior
+              {t('← previous')}
             </button>
             <button className="btn sm" disabled={index >= p.pages.length - 1} onClick={() => setIndex(index + 1)}>
-              próxima →
+              {t('next →')}
             </button>
           </div>
         </div>

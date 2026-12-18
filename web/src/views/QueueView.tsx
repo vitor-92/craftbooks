@@ -2,8 +2,9 @@ import { useState } from 'react';
 import { api, type Job } from '../api';
 import { go, useApp } from '../appState';
 import { Icon } from '../components/ui';
+import { t } from '../i18n';
 
-const JOB_LABEL: Record<string, string> = { queued: 'na fila', running: 'rodando', done: 'concluída', error: 'erro', cancelled: 'cancelada' };
+const JOB_LABEL: Record<string, string> = { queued: t('queued'), running: t('running'), done: t('finished'), error: t('error'), cancelled: t('cancelled') };
 
 export function QueueView() {
   const { jobs, reloadJobs } = useApp();
@@ -11,8 +12,8 @@ export function QueueView() {
     <div className="main-inner">
       <div className="ph">
         <div>
-          <h1>Fila de tarefas</h1>
-          <div className="sub">Tudo que roda no Claude/Codex em segundo plano. Os logs mostram cada ferramenta chamada.</div>
+          <h1>{t('Job queue')}</h1>
+          <div className="sub">{t('Everything running on Claude/Codex in the background. The logs show every tool call.')}</div>
         </div>
       </div>
       <div className="crayon-line" />
@@ -23,7 +24,7 @@ export function QueueView() {
           ))}
         </div>
       ) : (
-        <div className="empty">Nenhuma tarefa ainda.</div>
+        <div className="empty">{t('No jobs yet.')}</div>
       )}
     </div>
   );
@@ -41,15 +42,15 @@ export function JobCard({ job, onChange, showProject, defaultOpen }: { job: Job;
           {job.label}
         </span>
         <span className="muted mono">{dur ? `${Math.floor(dur / 60)}m${String(dur % 60).padStart(2, '0')}s` : ''}</span>
-        {job.costUsd != null && <span className="muted mono" title="custo do Claude (estimado)">${job.costUsd.toFixed(3)}</span>}
+        {job.costUsd != null && <span className="muted mono" title={t('Claude cost (estimated)')}>${job.costUsd.toFixed(3)}</span>}
         {showProject && job.projectId && (
-          <button className="btn xs ghost" onClick={() => go(`b/${job.projectId}/paginas`)}>
-            abrir
+          <button className="btn xs ghost" onClick={() => go(`b/${job.projectId}/pages`)}>
+            {t('open')}
           </button>
         )}
         {active && (
           <button className="btn xs danger" onClick={() => api.cancelJob(job.id).then(onChange)}>
-            <Icon name="stop" /> parar
+            <Icon name="stop" /> {t('stop')}
           </button>
         )}
         <button className="btn xs ghost" onClick={() => setOpen(!open)}>

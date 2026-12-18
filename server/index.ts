@@ -7,7 +7,8 @@ import { marked } from 'marked';
 import { CATEGORIES } from './categories.js';
 import { STYLE_PRESETS } from './styles.js';
 import { MIN_DPI, MIN_PAGES, SPINE_TEXT_MIN_PAGES, TRIM_SIZES, coverSize, getTrim, insideMargin, royalty, bookSuggestedPrice, BLEED, FRONT_ART_INSET, printingCost, suggestPrice } from './kdp.js';
-import { DATA, DOCS, WEB_DIST, insideProject, projectDir } from './paths.js';
+import { DATA, WEB_DIST, docsDir, insideProject, projectDir } from './paths.js';
+import { LANGS, currentLang, t } from './i18n.js';
 import { createProject, defaultAgeRange, deleteProject, getConfig, listProjects, mutateProject, newId, now, readProject, saveConfig } from './store.js';
 import { cancelJob, enqueue, enqueuePageGeneration, listJobs } from './jobs.js';
 import { buildCover, buildInterior, interiorPageCount, pageCountForDrawings } from './pdf.js';
@@ -19,6 +20,7 @@ import { resolveClaude } from './claude.js';
 import { codexStatus } from './codex.js';
 import { DEFAULT_FINANCE, earnings, usdBrl } from './money.js';
 import type { Page, Project } from './types.js';
+import { drawingCount } from './counts.js';
 
 const app = express();
 app.use(express.json({ limit: '5mb' }));
@@ -40,9 +42,12 @@ app.get('/api/meta', wrap(async (_req, res) => {
   res.json({
     provider: cfg.imageProvider,
     codex: cfg.imageProvider === 'codex' ? await codexStatusCached() : null,
-    categories: CATEGORIES,
-    trims: TRIM_SIZES,
-    styles: STYLE_PRESETS,
+    language: currentLang(),
+    languages: LANGS.map(({ id, label }) => ({ id, label })),
+    // labels are English in the source and translated for the UI here
+    categories: CATEGORIES.map((c) => ({ ...c, label: t(c.label), short: t(c.short), description: t(c.description) })),
+    trims: TRIM_SIZES.map((tr) => ({ ...tr, label: t(tr.label), note: tr.note ? t(tr.note) : tr.note })),
+    styles: STYLE_PRESETS.map((st) => ({ ...st, label: t(st.label) })),
     kdp: { MIN_PAGES, MIN_DPI, SPINE_TEXT_MIN_PAGES },
     claude: resolveClaude(),
     account: cfg.account ?? null,
@@ -52,10 +57,11 @@ app.get('/api/meta', wrap(async (_req, res) => {
 app.get('/api/config', (_req, res) => res.json(getConfig()));
 app.put('/api/config', (req, res) => {
   const { account: _a, capabilities: _c, ...patch } = req.body ?? {};
+  if (patch.language && patch.language !== getConfig().language) codexCache = null; // its status text is localized
   res.json(saveConfig(patch));
 });
 
-// ---------------------------------------------------------------- projetos
+// ---------------------------------------------------------------- projects
 app.get('/api/projects', (_req, res) => {
   res.json(
     listProjects().map((p) => ({
@@ -64,6 +70,8 @@ app.get('/api/projects', (_req, res) => {
       category: p.category,
       title: p.book.title,
       theme: p.book.theme,
+      audience: p.book.audience,
+      style: p.book.style,
       updatedAt: p.updatedAt,
       pages: p.pages.length,
       done: p.pages.filter((x) => x.status === 'done' || x.status === 'approved').length,
@@ -75,7 +83,7 @@ app.get('/api/projects', (_req, res) => {
 });
 
 app.post('/api/projects', (req, res) => {
-  const name = String(req.body?.name ?? '').trim() || 'Novo livro';
+  const name = String(req.body?.name ?? '').trim() || t('New book');
   res.json(createProject({ name, category: req.body?.category, theme: req.body?.theme }));
 });
 
@@ -87,10 +95,10 @@ app.patch(
     const b = req.body ?? {};
     const p = await mutateProject(pid(req), (p) => {
       if (typeof b.name === 'string') p.name = b.name;
-      // trocar o público atualiza a idade do selo, se ela ainda era a padrão
+      // changing the audience updates the badge age, if it was still the default
       if (b.book?.audience && b.book.ageRange === undefined && p.book.ageRange === defaultAgeRange(p.book.audience)) b.book.ageRange = defaultAgeRange(b.book.audience);
       if (b.book) p.book = { ...p.book, ...b.book, language: 'en', extras: { ...p.book.extras, ...(b.book.extras ?? {}) } };
-      if (b.cover) p.cover = { ...p.cover, ...pick(b.cover, ['prompt', 'overlayTitle', 'backColor', 'backText', 'textColor', 'ageBadge', 'badgeColor']) };
+      if (b.cover) p.cover = { ...p.cover, ...pick(b.cover, ['prompt', 'overlayTitle', 'backColor', 'backText', 'textColor', 'ageBadge', 'badgeColor', 'countBadge', 'countBadgeColor']) };
       if (b.listing) p.listing = { ...p.listing, ...b.listing };
       if (b.checklist) p.checklist = { ...p.checklist, ...b.checklist };
       if (b.review && typeof b.review === 'object') {
@@ -114,12 +122,12 @@ app.delete(
   }),
 );
 
-/** Duplica configurações + referências (sem páginas) — base para o próximo livro da série. */
+/** Duplicates settings + references (no pages): the starting point for the next book in a series. */
 app.post(
   '/api/projects/:id/duplicate',
   wrap(async (req, res) => {
     const src = readProject(pid(req));
-    const name = String(req.body?.name ?? '').trim() || `${src.name} (cópia)`;
+    const name = String(req.body?.name ?? '').trim() || t('{name} (copy)', { name: src.name });
     const dst = createProject({ name, category: src.category, theme: req.body?.theme ?? src.book.theme });
     for (const r of src.references) fs.copyFileSync(insideProject(src.id, `refs/${r.file}`), insideProject(dst.id, `refs/${r.file}`));
     const out = await mutateProject(dst.id, (p) => {
@@ -140,7 +148,7 @@ app.post('/api/projects/:id/open-folder', (req, res) => {
   res.json({ ok: true, dir });
 });
 
-/** Resumo/pré-checagem KDP. */
+/** KDP summary / pre-check. */
 app.get(
   '/api/projects/:id/summary',
   wrap(async (req, res) => {
@@ -168,23 +176,28 @@ function summary(p: Project) {
   const ready = p.pages.filter((x) => x.image && (x.status === 'done' || x.status === 'approved'));
   const issues: { level: 'error' | 'warn' | 'ok'; text: string }[] = [];
   const add = (level: 'error' | 'warn' | 'ok', text: string) => issues.push({ level, text });
-  if (!ready.length) add('error', 'Nenhuma página pronta.');
-  else add('ok', `${ready.length} desenho(s) prontos (${p.pages.filter((x) => x.status === 'approved').length} aprovados).`);
+  if (!ready.length) add('error', t('No pages ready.'));
+  else add('ok', t('{n} drawing(s) ready ({approved} approved).', { n: ready.length, approved: p.pages.filter((x) => x.status === 'approved').length }));
   const pending = p.pages.filter((x) => x.status === 'done').length;
-  if (pending) add('warn', `${pending} página(s) geradas ainda não revisadas/aprovadas.`);
+  if (pending) add('warn', t('{n} generated page(s) not reviewed/approved yet.', { n: pending }));
   const lowRes = ready.filter((x) => x.widthPx && x.widthPx < 1500);
-  if (lowRes.length) add('warn', `${lowRes.length} imagem(ns) com resolução baixa.`);
-  if (!p.cover.image) add('error', 'Capa sem arte.');
-  if (!p.book.author) add('warn', 'Autor/marca não definido (aparece na capa, folha de rosto e KDP).');
-  if (!p.listing.description) add('warn', 'Anúncio (descrição/palavras-chave) ainda não criado.');
-  if (p.listing.keywords.filter(Boolean).length < 7) add('warn', 'Use as 7 palavras-chave do KDP.');
-  if ((p.listing.title + p.listing.subtitle).length > 199) add('error', 'Título + subtítulo passam de 200 caracteres.');
-  if (p.listing.price && p.listing.price < roy.minPrice) add('error', `Preço abaixo do mínimo (US$ ${roy.minPrice}).`);
-  if (pageCount < SPINE_TEXT_MIN_PAGES) add('warn', `Lombada sem texto (precisa de ${SPINE_TEXT_MIN_PAGES}+ páginas; hoje ${pageCount}).`);
+  if (lowRes.length) add('warn', t('{n} image(s) with low resolution.', { n: lowRes.length }));
+  if (!p.cover.image) add('error', t('Cover has no art.'));
+  if (!p.book.author) add('warn', t('Author/brand not set (it appears on the cover, the title page and KDP).'));
+  if (!p.listing.description) add('warn', t('Listing (description/keywords) not created yet.'));
+  if (p.listing.keywords.filter(Boolean).length < 7) add('warn', t('Use all 7 KDP keywords.'));
+  if ((p.listing.title + p.listing.subtitle).length > 199) add('error', t('Title + subtitle exceed 200 characters.'));
+  if (p.listing.price && p.listing.price < roy.minPrice) add('error', t('Price below the minimum (US$ {min}).', { min: roy.minPrice }));
+  if (pageCount < SPINE_TEXT_MIN_PAGES) add('warn', t('No spine text (needs {min}+ pages; currently {n}).', { min: SPINE_TEXT_MIN_PAGES, n: pageCount }));
   const ip = scanProject(p);
   for (const h of ip)
-    add(h.level, h.level === 'error' ? `Propriedade intelectual: "${h.term}" (${h.kind}) em ${h.where}. Remova ou troque por algo original.` : `Metadado: "${h.term}" em ${h.where} — o KDP não permite esse tipo de termo.`);
-  if (!ip.length) add('ok', 'Nenhum termo de marca/personagem protegido encontrado nos textos e prompts.');
+    add(
+      h.level,
+      h.level === 'error'
+        ? t('Intellectual property: "{term}" ({kind}) in {where}. Remove it or replace it with something original.', { term: h.term, kind: t(h.kind), where: h.where })
+        : t('Metadata: "{term}" in {where}. KDP does not allow this kind of term.', { term: h.term, where: h.where }),
+    );
+  if (!ip.length) add('ok', t('No protected brand/character terms found in the texts and prompts.'));
   return {
     pageCount,
     drawings: ready.length,
@@ -193,7 +206,7 @@ function summary(p: Project) {
     cover: { w: cover.w, h: cover.h },
     gutterIn: insideMargin(pageCount),
     pdfSig: { interior: pdfSig(p, 'interior'), cover: pdfSig(p, 'cover') },
-    // simulação para "adicionar páginas": quanto fica o livro com N desenhos
+    // simulation for "add pages": what the book looks like with N drawings
     growth: [20, 30, 40, 50, 60].map((n) => {
       const pages = pageCountForDrawings(p, n);
       const sg = suggestPrice(trim, pages, n, p.book.audience, getConfig().printCost);
@@ -206,18 +219,18 @@ function summary(p: Project) {
   };
 }
 
-/** O que entra em cada PDF: se mudar depois da exportação, o PDF está desatualizado. */
+/** What goes into each PDF: if it changes after the export, the PDF is out of date. */
 function pdfSig(p: Project, kind: 'interior' | 'cover') {
   const pages = p.pages.filter((x) => x.image && (x.status === 'done' || x.status === 'approved')).map((x) => `${x.image}|${x.caption}`);
   const b = p.book;
   const base = [b.title, b.subtitle, b.author, b.trim, b.bleed, b.paper, b.year, JSON.stringify(b.extras), pages.length];
-  const data = kind === 'interior' ? [...base, ...pages] : [...base, pages.slice(0, 3).join(), b.ageRange, JSON.stringify(pick(p.cover, ['image', 'overlayTitle', 'backColor', 'backText', 'textColor', 'ageBadge', 'badgeColor'])), p.listing.description];
+  const data = kind === 'interior' ? [...base, ...pages] : [...base, pages.slice(0, 3).join(), b.ageRange, JSON.stringify(pick(p.cover, ['image', 'overlayTitle', 'backColor', 'backText', 'textColor', 'ageBadge', 'badgeColor', 'countBadge', 'countBadgeColor'])), drawingCount(p), p.listing.description];
   let h = 5381;
   for (const ch of JSON.stringify(data)) h = ((h << 5) + h + ch.charCodeAt(0)) | 0;
   return (h >>> 0).toString(36);
 }
 
-// ---------------------------------------------------------------- arquivos do projeto
+// ---------------------------------------------------------------- project files
 app.get(
   '/api/projects/:id/file/*splat',
   wrap(async (req, res) => {
@@ -234,7 +247,7 @@ app.get(
   }),
 );
 
-// ---------------------------------------------------------------- referências
+// ---------------------------------------------------------------- references
 app.post(
   '/api/projects/:id/references',
   upload.array('files', 20),
@@ -281,7 +294,7 @@ app.delete(
   }),
 );
 
-// ---------------------------------------------------------------- páginas
+// ---------------------------------------------------------------- pages
 app.post(
   '/api/projects/:id/pages',
   wrap(async (req, res) => {
@@ -306,12 +319,12 @@ app.patch(
         if (typeof b.prompt === 'string') pg.prompt = b.prompt;
         if (typeof b.caption === 'string') pg.caption = b.caption;
         if (b.status === 'approved' || b.status === 'done' || b.status === 'draft') {
-          if (b.status !== 'draft' && !pg.image) throw httpError(400, 'página sem imagem');
+          if (b.status !== 'draft' && !pg.image) throw httpError(400, t('page has no image'));
           pg.status = b.status;
         }
         if (typeof b.image === 'string') {
           const v = pg.versions.find((x) => x.file === b.image);
-          if (!v) throw httpError(400, 'versão inexistente');
+          if (!v) throw httpError(400, t('version not found'));
           pg.image = v.file;
           if (pg.status === 'draft' || pg.status === 'error') pg.status = 'done';
         }
@@ -342,13 +355,13 @@ app.post(
   }),
 );
 
-/** Envio manual de imagem (sem gastar créditos) — útil p/ testar ou usar arte própria. */
+/** Manual image upload (no credits spent): useful for testing or for using your own art. */
 app.post(
   '/api/projects/:id/pages/:pageId/upload',
   upload.single('file'),
   wrap(async (req, res) => {
     const f = req.file;
-    if (!f) throw httpError(400, 'arquivo ausente');
+    if (!f) throw httpError(400, t('missing file'));
     const p0 = readProject(pid(req));
     const trim = getTrim(p0.book.trim);
     const m = Math.max(p0.book.safeMargin, 0.375);
@@ -375,14 +388,14 @@ app.get('/api/projects/:id/pages/:pageId/prompt', (req, res) => {
   res.json({ prompt: composeImagePrompt(p, findPage(p, String(req.params.pageId))) });
 });
 
-// ---------------------------------------------------------------- capa
-/** Reaplica o ajuste à área segura numa versão gerada por IA (a partir do PNG original). */
+// ---------------------------------------------------------------- cover
+/** Reapplies the safe-area fit to an AI-generated version (from the original PNG). */
 app.post(
   '/api/projects/:id/cover/refit',
   wrap(async (req, res) => {
     const p0 = readProject(pid(req));
     const v = p0.cover.versions.find((x) => x.file === (req.body?.file || p0.cover.image));
-    if (!v?.raw || !fs.existsSync(insideProject(p0.id, v.raw))) throw httpError(400, 'essa versão não tem o arquivo original');
+    if (!v?.raw || !fs.existsSync(insideProject(p0.id, v.raw))) throw httpError(400, t('this version has no original file'));
     const trim = getTrim(p0.book.trim);
     const fileRel = `cover/front-${Date.now().toString(36)}-safe.jpg`;
     fs.writeFileSync(insideProject(p0.id, fileRel), await processCover(fs.readFileSync(insideProject(p0.id, v.raw)), trim.w + BLEED, trim.h + 2 * BLEED, FRONT_ART_INSET));
@@ -402,7 +415,7 @@ app.post(
   upload.single('file'),
   wrap(async (req, res) => {
     const f = req.file;
-    if (!f) throw httpError(400, 'arquivo ausente');
+    if (!f) throw httpError(400, t('missing file'));
     const p0 = readProject(pid(req));
     const trim = getTrim(p0.book.trim);
     const stamp = Date.now().toString(36);
@@ -424,7 +437,7 @@ app.post(
   wrap(async (req, res) => {
     res.json(
       await mutateProject(pid(req), (p) => {
-        if (!p.cover.versions.some((v) => v.file === req.body?.file)) throw httpError(400, 'versão inexistente');
+        if (!p.cover.versions.some((v) => v.file === req.body?.file)) throw httpError(400, t('version not found'));
         p.cover.image = req.body.file;
         return p;
       }),
@@ -434,7 +447,7 @@ app.post(
 
 app.get('/api/projects/:id/cover/prompt', (req, res) => res.json({ prompt: composeCoverPrompt(readProject(pid(req))) }));
 
-// ---------------------------------------------------------------- exportação
+// ---------------------------------------------------------------- export
 app.post(
   '/api/projects/:id/export',
   wrap(async (req, res) => {
@@ -464,43 +477,43 @@ app.post(
     const created = [];
     switch (kind) {
       case 'cover-auto':
-        created.push(enqueue('cover-auto', `Preencher capa com IA · ${p.name}`, { projectId: p.id, params: { thenGenerate: !!req.body?.thenGenerate } }));
+        created.push(enqueue('cover-auto', t('Fill in cover with AI · {name}', { name: p.name }), { projectId: p.id, params: { thenGenerate: !!req.body?.thenGenerate } }));
         break;
       case 'generate-refs': {
         const count = Math.max(1, Math.min(5, Number(req.body?.count) || 3));
-        created.push(enqueue('generate-refs', `Gerar ${count} referência(s) · ${p.name}`, { projectId: p.id, params: { count } }));
+        created.push(enqueue('generate-refs', t('Generate {count} reference(s) · {name}', { count, name: p.name }), { projectId: p.id, params: { count } }));
         break;
       }
       case 'analyze-refs':
-        created.push(enqueue('analyze-refs', `Analisar referências · ${p.name}`, { projectId: p.id }));
+        created.push(enqueue('analyze-refs', t('Analyze references · {name}', { name: p.name }), { projectId: p.id }));
         break;
       case 'plan-pages': {
         const count = Math.max(1, Math.min(80, Number(req.body?.count) || p.book.targetPages - p.pages.length || 10));
         const params = { count, hint: String(req.body?.hint ?? '').slice(0, 500), thenGenerate: !!req.body?.thenGenerate };
-        created.push(enqueue('plan-pages', `${params.thenGenerate ? 'Criar' : 'Planejar'} ${count} páginas · ${p.name}`, { projectId: p.id, params }));
+        created.push(enqueue('plan-pages', params.thenGenerate ? t('Create {count} pages · {name}', { count, name: p.name }) : t('Plan {count} pages · {name}', { count, name: p.name }), { projectId: p.id, params }));
         break;
       }
       case 'listing':
-        created.push(enqueue('listing', `Criar anúncio KDP · ${p.name}`, { projectId: p.id }));
+        created.push(enqueue('listing', t('Create KDP listing · {name}', { name: p.name }), { projectId: p.id }));
         break;
       case 'generate-cover':
         await mutateProject(p.id, (pp) => void (pp.cover.status = 'queued'));
-        created.push(enqueue('generate-cover', `Gerar capa · ${p.name}`, { projectId: p.id, budgetCredits: cfg.maxCreditsPerImage }));
+        created.push(enqueue('generate-cover', t('Generate cover · {name}', { name: p.name }), { projectId: p.id, budgetCredits: cfg.maxCreditsPerImage }));
         break;
       case 'generate-pages': {
         const ids: string[] = (req.body?.pageIds ?? []).filter((id: string) => p.pages.some((x) => x.id === id));
-        if (!ids.length) throw httpError(400, 'selecione páginas');
+        if (!ids.length) throw httpError(400, t('select some pages'));
         created.push(...(await enqueuePageGeneration(p.id, p.name, ids)));
         break;
       }
       default:
-        throw httpError(400, 'tipo de tarefa inválido');
+        throw httpError(400, t('invalid job type'));
     }
     res.json(created);
   }),
 );
 
-/** Nova descrição para uma página (Claude). Não salva: a UI mostra para o usuário aceitar. */
+/** New description for a page (Claude). Not saved: the UI shows it for the user to accept. */
 app.post(
   '/api/projects/:id/pages/:pageId/rewrite',
   wrap(async (req, res) => {
@@ -513,15 +526,15 @@ app.post(
       const out = extractJson<{ prompt?: string; caption?: string }>(r.text);
       last = { prompt: String(out.prompt ?? '').trim(), caption: String(out.caption ?? '').trim() };
       if (!last.prompt) continue;
-      const hits = scanText(`${last.prompt} ${last.caption}`, 'página').filter((h) => h.level === 'error');
+      const hits = scanText(`${last.prompt} ${last.caption}`, 'page').filter((h) => h.level === 'error');
       if (!hits.length) return res.json(last);
     }
-    if (!last?.prompt) throw httpError(502, 'o Claude não devolveu uma descrição');
-    res.json({ ...last, warning: 'contém termo protegido; revise antes de usar' });
+    if (!last?.prompt) throw httpError(502, t('Claude did not return a description'));
+    res.json({ ...last, warning: t('contains a protected term; review it before using it') });
   }),
 );
 
-/** Sugere tema + título provisório novos (não repete os projetos existentes). */
+/** Suggests a new theme + working title (does not repeat existing projects). */
 app.post(
   '/api/suggest-book',
   wrap(async (req, res) => {
@@ -539,25 +552,25 @@ app.post(
           hint: b.hint ? String(b.hint).slice(0, 300) : undefined,
           ageRange: b.ageRange ? String(b.ageRange) : defaultAgeRange(String(b.audience ?? 'kids')),
           existing,
-          avoid: last ? [...avoid, `${last.name} (contém termo protegido)`] : avoid,
+          avoid: last ? [...avoid, `${last.name} (contains a protected term)`] : avoid,
           today: new Date().toISOString().slice(0, 10),
         }),
         cwd: DATA,
         timeoutMs: 3 * 60_000,
       });
       const s = extractJson(out.text);
-      const hits = scanText(`${s.theme} ${s.name} ${s.subtitle ?? ''}`, 'sugestão', { metadata: true }).filter((h) => h.level === 'error');
+      const hits = scanText(`${s.theme} ${s.name} ${s.subtitle ?? ''}`, 'suggestion', { metadata: true }).filter((h) => h.level === 'error');
       if (!hits.length)
         return res.json({
           theme: String(s.theme ?? ''),
-          // garante título sem idade, mesmo se o modelo escorregar
+          // make sure the title has no age, even if the model slips
           name: String(s.name ?? '').replace(/\s*[-–:|]?\s*(for\s+)?(kids|toddlers|children|boys|girls|teens)?\s*ages?\s*\d+\s*[-–+]\s*\d*\s*$/i, '').trim(),
           subtitle: String(s.subtitle ?? ''),
           why: String(s.why ?? ''),
         });
       last = s;
     }
-    throw httpError(502, 'Não consegui uma sugestão sem termos protegidos; tente de novo.');
+    throw httpError(502, t("Couldn't get a suggestion without protected terms; try again."));
   }),
 );
 
@@ -565,16 +578,17 @@ app.post(
   '/api/account/refresh',
   wrap(async (_req, res) => {
     if (getConfig().imageProvider === 'codex') return res.json({ provider: 'codex', ...(await codexStatusCached(true)) });
-    res.json(enqueue('account', 'Atualizar conta EveryGen'));
+    res.json(enqueue('account', t('Refresh EveryGen account')));
   }),
 );
 
-// ---------------------------------------------------------------- documentação
+// ---------------------------------------------------------------- docs
 app.get('/api/docs', (_req, res) => {
-  const files = fs.existsSync(DOCS) ? fs.readdirSync(DOCS).filter((f) => f.endsWith('.md')).sort() : [];
+  const dir = docsDir(currentLang());
+  const files = fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => f.endsWith('.md')).sort() : [];
   res.json(
     files.map((f) => {
-      const text = fs.readFileSync(path.join(DOCS, f), 'utf8');
+      const text = fs.readFileSync(path.join(dir, f), 'utf8');
       return { slug: f.replace(/\.md$/, ''), title: /^#\s+(.+)$/m.exec(text)?.[1] ?? f };
     }),
   );
@@ -583,15 +597,16 @@ app.get(
   '/api/docs/:slug',
   wrap(async (req, res) => {
     const slug = String(req.params.slug);
-    if (!/^[\w-]+$/.test(slug)) throw httpError(400, 'slug inválido');
-    const file = path.join(DOCS, `${slug}.md`);
-    if (!fs.existsSync(file)) throw httpError(404, 'documento não encontrado');
+    if (!/^[\w-]+$/.test(slug)) throw httpError(400, t('invalid slug'));
+    // same file name in every language; fall back to English if a translation is missing
+    const file = [docsDir(currentLang()), docsDir('en')].map((d) => path.join(d, `${slug}.md`)).find((f) => fs.existsSync(f));
+    if (!file) throw httpError(404, t('document not found'));
     const md = fs.readFileSync(file, 'utf8');
     res.json({ slug, html: await marked.parse(md) });
   }),
 );
 
-// ---------------------------------------------------------------- web (build de produção)
+// ---------------------------------------------------------------- web (production build)
 if (fs.existsSync(WEB_DIST)) {
   app.use(express.static(WEB_DIST));
   app.get(/^\/(?!api\/).*/, (_req, res) => res.sendFile(path.join(WEB_DIST, 'index.html')));
@@ -604,12 +619,12 @@ app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
 });
 
 const PORT = Number(process.env.PORT ?? 5178);
-app.listen(PORT, '127.0.0.1', () => console.log(`ColorForge API em http://127.0.0.1:${PORT}`));
+app.listen(PORT, '127.0.0.1', () => console.log(`ColorForge API at http://127.0.0.1:${PORT}`));
 
 // ---------------------------------------------------------------- helpers
 function findPage(p: Project, id: string): Page {
   const pg = p.pages.find((x) => x.id === id);
-  if (!pg) throw httpError(404, 'página não encontrada');
+  if (!pg) throw httpError(404, t('page not found'));
   return pg;
 }
 function httpError(status: number, message: string) {

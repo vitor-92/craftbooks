@@ -1,24 +1,24 @@
-// Especificações Amazon KDP para livros impressos (paperback).
-// Fonte: KDP Help — "Paperback Submission Guidelines", "Set Trim Size, Bleed, and Margins",
-// "Create a Paperback Cover" e "Paperback Printing Cost". Confira periodicamente: a Amazon
-// muda valores (sobretudo custos de impressão). Os custos ficam em data/config.json e podem
-// ser editados pela tela de Config sem mexer no código.
+// Amazon KDP specifications for print books (paperback).
+// Source: KDP Help: "Paperback Submission Guidelines", "Set Trim Size, Bleed, and Margins",
+// "Create a Paperback Cover" and "Paperback Printing Cost". Check them now and then: Amazon
+// changes values (especially printing costs). Costs live in data/config.json and can be
+// edited on the Settings screen without touching the code.
 
-export const PT = 72; // pontos PDF por polegada
+export const PT = 72; // PDF points per inch
 export const BLEED = 0.125; // in
-/** Área segura da capa: o KDP pede texto/elementos importantes a 0,125" para dentro do refile. */
+/** Cover safe area: KDP wants text/important elements 0.125" inside the trim line. */
 export const COVER_SAFE = 0.125;
-/** Margens da arte gerada por IA dentro do painel frontal (sangria + área segura + folga). */
+/** Margins of the AI-generated art inside the front panel (bleed + safe area + slack). */
 export const FRONT_ART_INSET = { top: BLEED + COVER_SAFE + 0.1, right: BLEED + COVER_SAFE + 0.1, bottom: BLEED + COVER_SAFE + 0.1, left: COVER_SAFE + 0.125 };
 export const MIN_PAGES = 24;
 export const MAX_PAGES_BW_WHITE = 828;
-export const SPINE_TEXT_MIN_PAGES = 80; // KDP: lombada com texto só com mais de 79 páginas
-export const SPINE_TEXT_MARGIN = 0.0625; // in de cada lado do texto da lombada
-export const BARCODE_BOX = { w: 2, h: 1.2 }; // área livre para o código de barras (contracapa)
+export const SPINE_TEXT_MIN_PAGES = 80; // KDP: spine text only allowed above 79 pages
+export const SPINE_TEXT_MARGIN = 0.0625; // in on each side of the spine text
+export const BARCODE_BOX = { w: 2, h: 1.2 }; // area kept clear for the barcode (back cover)
 export const MIN_DPI = 300;
 
 export type PaperType = 'white' | 'cream';
-// espessura por página (in) — tinta preta
+// thickness per page (in), black ink
 export const PAPER_THICKNESS: Record<PaperType, number> = {
   white: 0.002252,
   cream: 0.0025,
@@ -29,24 +29,25 @@ export interface TrimSize {
   label: string;
   w: number; // in
   h: number; // in
-  large: boolean; // "large trim" (> 6.12 de largura ou > 9 de altura) — afeta custo
+  large: boolean; // "large trim" (> 6.12 wide or > 9 tall): affects cost
   note?: string;
 }
 
+// label/note are shown in the UI: English here, translated with t() in /api/meta.
 export const TRIM_SIZES: TrimSize[] = [
-  { id: '8.5x11', label: '8,5" × 11" (21,6 × 27,9 cm)', w: 8.5, h: 11, large: true, note: 'Mais comum para livros de colorir' },
-  { id: '8.5x8.5', label: '8,5" × 8,5" (quadrado)', w: 8.5, h: 8.5, large: true, note: 'Bom para infantil' },
-  { id: '8x10', label: '8" × 10" (20,3 × 25,4 cm)', w: 8, h: 10, large: true },
-  { id: '8.25x8.25', label: '8,25" × 8,25" (quadrado)', w: 8.25, h: 8.25, large: true },
-  { id: '7x10', label: '7" × 10" (17,8 × 25,4 cm)', w: 7, h: 10, large: true },
-  { id: '6x9', label: '6" × 9" (15,2 × 22,9 cm)', w: 6, h: 9, large: false, note: 'Formato bolso / adulto' },
+  { id: '8.5x11', label: '8.5" × 11" (21.6 × 27.9 cm)', w: 8.5, h: 11, large: true, note: 'Most common for coloring books' },
+  { id: '8.5x8.5', label: '8.5" × 8.5" (square)', w: 8.5, h: 8.5, large: true, note: 'Good for kids' },
+  { id: '8x10', label: '8" × 10" (20.3 × 25.4 cm)', w: 8, h: 10, large: true },
+  { id: '8.25x8.25', label: '8.25" × 8.25" (square)', w: 8.25, h: 8.25, large: true },
+  { id: '7x10', label: '7" × 10" (17.8 × 25.4 cm)', w: 7, h: 10, large: true },
+  { id: '6x9', label: '6" × 9" (15.2 × 22.9 cm)', w: 6, h: 9, large: false, note: 'Pocket / adult size' },
 ];
 
 export function getTrim(id: string): TrimSize {
   return TRIM_SIZES.find((t) => t.id === id) ?? TRIM_SIZES[0];
 }
 
-/** Margem interna (gutter) mínima, em polegadas, conforme número de páginas. */
+/** Minimum inside margin (gutter), in inches, by page count. */
 export function insideMargin(pageCount: number): number {
   if (pageCount <= 150) return 0.375;
   if (pageCount <= 300) return 0.5;
@@ -55,12 +56,12 @@ export function insideMargin(pageCount: number): number {
   return 0.875;
 }
 
-/** Margem externa mínima (topo, base e lado de fora). */
+/** Minimum outside margin (top, bottom and outer edge). */
 export function outsideMargin(bleed: boolean): number {
   return bleed ? 0.375 : 0.25;
 }
 
-/** Tamanho final da página do PDF de miolo. Com sangria: +0,125" na largura e +0,25" na altura. */
+/** Final page size of the interior PDF. With bleed: +0.125" in width and +0.25" in height. */
 export function interiorPageSize(trim: TrimSize, bleed: boolean) {
   return {
     w: trim.w + (bleed ? BLEED : 0),
@@ -72,7 +73,7 @@ export function spineWidth(pageCount: number, paper: PaperType = 'white'): numbe
   return pageCount * PAPER_THICKNESS[paper];
 }
 
-/** Dimensões totais do PDF de capa (contracapa + lombada + capa, com sangria de 0,125" em volta). */
+/** Full size of the cover PDF (back + spine + front, with 0.125" bleed all around). */
 export function coverSize(trim: TrimSize, pageCount: number, paper: PaperType = 'white') {
   const spine = spineWidth(pageCount, paper);
   return {
@@ -83,16 +84,16 @@ export function coverSize(trim: TrimSize, pageCount: number, paper: PaperType = 
 }
 
 export interface PrintCostTable {
-  // custo de impressão por exemplar, papel branco/creme, tinta preta, Amazon.com (USD)
+  // printing cost per copy, white/cream paper, black ink, Amazon.com (USD)
   regular: { lowMaxPages: number; lowFlat: number; fixed: number; perPage: number };
   large: { lowMaxPages: number; lowFlat: number; fixed: number; perPage: number };
-  royaltyRate: number; // 60% nos marketplaces Amazon, a partir de royaltyThreshold
-  lowRoyaltyRate: number; // 50% abaixo de royaltyThreshold
-  royaltyThreshold: number; // US$ 9,99 na amazon.com
-  expandedRate: number; // 40% na distribuição expandida
+  royaltyRate: number; // 60% on Amazon marketplaces, from royaltyThreshold up
+  lowRoyaltyRate: number; // 50% below royaltyThreshold
+  royaltyThreshold: number; // US$ 9.99 on amazon.com
+  expandedRate: number; // 40% on expanded distribution
 }
 
-// Tabela KDP Amazon.com (vigente desde jun/2025). Edite em Config se a Amazon mudar.
+// KDP Amazon.com table (in effect since Jun 2025). Edit it in Settings if Amazon changes it.
 export const DEFAULT_PRINT_COST: PrintCostTable = {
   regular: { lowMaxPages: 108, lowFlat: 2.3, fixed: 1.0, perPage: 0.012 },
   large: { lowMaxPages: 108, lowFlat: 2.84, fixed: 1.0, perPage: 0.017 },
@@ -102,7 +103,7 @@ export const DEFAULT_PRINT_COST: PrintCostTable = {
   expandedRate: 0.4,
 };
 
-/** Taxa de royalty na Amazon para um preço: 60% a partir de US$ 9,99, 50% abaixo. */
+/** Amazon royalty rate for a list price: 60% from US$ 9.99 up, 50% below. */
 export function royaltyRateFor(listPrice: number, table = DEFAULT_PRINT_COST) {
   return listPrice >= table.royaltyThreshold - 0.001 ? table.royaltyRate : table.lowRoyaltyRate;
 }
@@ -124,18 +125,19 @@ export function royalty(listPrice: number, trim: TrimSize, pageCount: number, ta
 }
 
 /**
- * Preço sugerido na amazon.com. Combina a faixa praticada por livros de colorir
- * (infantil ~US$ 6,99–9,99; adulto ~US$ 7,99–11,99, conforme nº de desenhos)
- * com um piso que garante pelo menos US$ 1 de royalty por venda (50% abaixo de US$ 9,99).
- * Também devolve o royalty em US$ 9,99, onde a taxa sobe para 60%.
+ * Suggested price on amazon.com. Combines the usual range for coloring books
+ * (kids ~US$ 6.99–9.99; adults ~US$ 7.99–11.99, depending on the number of drawings)
+ * with a floor that guarantees at least US$ 1 royalty per sale (50% below US$ 9.99).
+ * Also returns the royalty at US$ 9.99, where the rate goes up to 60%.
+ * `basis` is a stable ID ('cost' = cost-driven, 'market' = market range) read by the web UI.
  */
 export function suggestPrice(trim: TrimSize, pageCount: number, drawings: number, audience: string, table = DEFAULT_PRINT_COST) {
   const kids = audience === 'toddlers' || audience === 'kids';
   const tiers = kids ? [6.99, 8.99, 9.99] : [7.99, 9.99, 11.99];
-  // ~45+ desenhos já justificam o degrau de US$ 9,99 (60% de royalty)
+  // ~45+ drawings justify the US$ 9.99 step (60% royalty)
   const market = drawings <= 25 ? tiers[0] : drawings < 45 ? tiers[1] : tiers[2];
   const cost = printingCost(trim, pageCount, table);
-  const floor = (cost + 1) / table.lowRoyaltyRate; // royalty mínimo de US$ 1 (taxa de 50%)
+  const floor = (cost + 1) / table.lowRoyaltyRate; // minimum royalty of US$ 1 (50% rate)
   const toNinetyNine = (v: number) => Math.ceil(v + 0.01) - 0.01;
   const price = round2(Math.max(market, toNinetyNine(floor)));
   const low = round2(Math.max(toNinetyNine(cost / table.lowRoyaltyRate + 0.3), price - 1));
@@ -147,20 +149,20 @@ export function suggestPrice(trim: TrimSize, pageCount: number, drawings: number
     high,
     royalty: roy(price),
     rate: royaltyRateFor(price, table),
-    basis: price > market ? 'custo' : 'mercado',
-    // degrau dos 60%: quanto renderia em US$ 9,99
+    basis: price > market ? 'cost' : 'market',
+    // the 60% step: what it would earn at US$ 9.99
     threshold: { price: table.royaltyThreshold, royalty: roy(table.royaltyThreshold) },
   };
 }
 
-/** Preço sugerido de um projeto, estimando as páginas pelo nº de desenhos planejados. */
+/** Suggested price for a project, estimating pages from the number of planned drawings. */
 export function bookSuggestedPrice(p: { pages: { image?: string }[]; book: { targetPages: number; audience: string; trim: string } }, pageCount: number, table = DEFAULT_PRINT_COST) {
   const drawings = Math.max(p.pages.length, p.book.targetPages || 0);
-  const planned = Math.max(pageCount, Math.ceil((drawings * 2 + 6) / 2) * 2); // desenho + verso + extras
+  const planned = Math.max(pageCount, Math.ceil((drawings * 2 + 6) / 2) * 2); // drawing + blank back + extras
   return { ...suggestPrice(getTrim(p.book.trim), planned, drawings, p.book.audience, table), drawings, pages: planned };
 }
 
-/** Aspect ratio desejado para a arte de uma página (área útil). */
+/** Target aspect ratio for a page's art (live area). */
 export function pageAspect(trim: TrimSize): string {
   const r = trim.w / trim.h;
   const candidates: [string, number][] = [

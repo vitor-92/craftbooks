@@ -1,15 +1,16 @@
 import type { Project, Summary } from '../api';
+import { t } from '../i18n';
 
-// ------------------------------------------------------------------ itens da revisão
-// Cada item guarda a "assinatura" do conteúdo no momento em que foi marcado.
-// Se o conteúdo mudar depois, a marca cai sozinha ("mudou desde a revisão").
+// ------------------------------------------------------------------ review items
+// Each item stores the content "signature" at the moment it was checked.
+// If the content changes later, the check drops automatically ("changed since review").
 
 export interface ReviewItem {
   id: string;
   title: string;
   hint: string;
   sig: string;
-  /** Ainda não dá para revisar (ex.: PDF não gerado / desatualizado). */
+  /** Cannot be reviewed yet (e.g. PDF not generated / out of date). */
   blocked?: string;
 }
 
@@ -26,24 +27,24 @@ export function reviewItems(p: Project, s: Summary | null): ReviewItem[] {
   const L = p.listing;
   const pdf = (kind: 'interior' | 'cover') => {
     const e = latest(p, kind);
-    if (!e) return { sig: 'none', blocked: 'PDF ainda não gerado' };
-    if (s && e.sig && e.sig !== s.pdfSig[kind]) return { sig: e.file + e.at, blocked: 'PDF desatualizado: o conteúdo mudou depois que ele foi gerado' };
+    if (!e) return { sig: 'none', blocked: t('PDF not generated yet') };
+    if (s && e.sig && e.sig !== s.pdfSig[kind]) return { sig: e.file + e.at, blocked: t('PDF out of date: the content changed after it was generated') };
     return { sig: e.file + e.at };
   };
   return [
-    { id: 'title', title: 'Título, subtítulo e autor', hint: 'Ortografia, sem idade no título, autor/marca certo.', sig: hash([b.title, b.subtitle, b.author, b.ageRange]) },
+    { id: 'title', title: t('Title, subtitle and author'), hint: t('Spelling, no age in the title, correct author/brand.'), sig: hash([b.title, b.subtitle, b.author, b.ageRange]) },
     {
       id: 'pages',
-      title: 'Desenhos, um por um',
-      hint: 'Traço limpo, sem texto estranho, sem cinza, sem deformações, nada parecido com personagem famoso.',
+      title: t('Drawings, one by one'),
+      hint: t('Clean lines, no stray text, no gray, no deformities, nothing resembling a famous character.'),
       sig: hash(p.pages.map((x) => [x.id, x.image, x.caption])),
-      blocked: !p.pages.some((x) => x.image) ? 'Nenhum desenho pronto' : undefined,
+      blocked: !p.pages.some((x) => x.image) ? t('No drawings ready') : undefined,
     },
-    { id: 'interior', title: 'PDF do miolo', hint: 'Ordem das páginas, folha de rosto, copyright, versos em branco, nada cortado.', ...pdf('interior') },
-    { id: 'cover', title: 'Capa completa (PDF)', hint: 'Título legível, selo de idade, nada importante nas bordas, contracapa e código de barras.', ...pdf('cover') },
-    { id: 'listing', title: 'Anúncio', hint: 'Título/subtítulo, descrição, 7 palavras-chave, categorias, preço.', sig: hash(L), blocked: !L.description ? 'Anúncio ainda não criado' : undefined },
-    { id: 'kdp', title: 'Configurações do KDP', hint: 'Trim, papel, sangria, nº de páginas e lombada batem com o PDF.', sig: hash([b.trim, b.bleed, b.paper, s?.pageCount, s?.spineIn]) },
-    { id: 'rights', title: 'Direitos autorais e IA', hint: 'Nada de personagem/marca de terceiros; conteúdo de IA declarado.', sig: hash([s?.ip, b.theme]) },
+    { id: 'interior', title: t('Interior PDF'), hint: t('Page order, title page, copyright, blank backs, nothing cut off.'), ...pdf('interior') },
+    { id: 'cover', title: t('Full cover (PDF)'), hint: t('Readable title, age badge, nothing important near the edges, back cover and barcode.'), ...pdf('cover') },
+    { id: 'listing', title: t('Listing'), hint: t('Title/subtitle, description, 7 keywords, categories, price.'), sig: hash(L), blocked: !L.description ? t('Listing not created yet') : undefined },
+    { id: 'kdp', title: t('KDP settings'), hint: t('Trim, paper, bleed, page count and spine match the PDF.'), sig: hash([b.trim, b.bleed, b.paper, s?.pageCount, s?.spineIn]) },
+    { id: 'rights', title: t('Copyright and AI'), hint: t('No third-party characters/trademarks; AI content disclosed.'), sig: hash([s?.ip, b.theme]) },
   ];
 }
 
