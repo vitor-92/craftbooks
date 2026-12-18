@@ -58,4 +58,4 @@ Se o nº de páginas mudar, **regenere a capa**.
 
 ## Próximo
 
-[Publicar no KDP, tela por tela](05-publicar-no-kdp.md)
+[Publicar no KDP, tela por tela](05-publishing-on-kdp.md)

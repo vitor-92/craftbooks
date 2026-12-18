@@ -10,7 +10,7 @@ Clique em **+ novo** na lista de livros e preencha:
   - Crianças (4–8): cartoon.
   - Adultos: detalhado, mandala, *cozy*.
 - **Formato:** **8,5" × 11"** é o padrão do mercado. Quadrado (8,5 × 8,5) funciona bem para infantil.
-- **Nº de desenhos:** 30–50 é o comum. Mais páginas aumentam o custo de impressão (veja [Preços](07-precos-e-royalties.md)).
+- **Nº de desenhos:** 30–50 é o comum. Mais páginas aumentam o custo de impressão (veja [Preços](07-pricing-and-royalties.md)).
 
 ## 2. Aba Livro
 
@@ -32,7 +32,7 @@ Clique em **+ novo** na lista de livros e preencha:
 2. Clique em **Analisar estilo com Claude**. Ele olha as imagens e escreve **notas de estilo** em inglês, que entram em todos os prompts.
 3. Edite as notas à vontade e aceite o preset sugerido, se fizer sentido.
 
-> Referências guiam o **estilo**, não devem ser copiadas. Nunca use personagens de terceiros (Disney, Pokémon, Bluey etc.). Veja [Regras](08-regras-direitos-e-ia.md).
+> Referências guiam o **estilo**, não devem ser copiadas. Nunca use personagens de terceiros (Disney, Pokémon, Bluey etc.). Veja [Regras](08-rules-rights-and-ai.md).
 
 As **3 primeiras** referências também são **anexadas** a cada geração no Codex como guia de estilo (chip "anexada"). As demais servem só para a análise do Claude. Use as melhores como as 3 primeiras.
 
@@ -71,7 +71,7 @@ As **3 primeiras** referências também são **anexadas** a cada geração no Co
 
 ## 6. Aba Anúncio
 
-**Criar com Claude** gera título, subtítulo, descrição (HTML aceito pelo KDP), 7 palavras-chave, 3 categorias, faixa etária e preço sugerido. Cada campo tem **copiar** para colar no KDP. Detalhes em [Anúncio e SEO](06-anuncio-e-seo.md).
+**Criar com Claude** gera título, subtítulo, descrição (HTML aceito pelo KDP), 7 palavras-chave, 3 categorias, faixa etária e preço sugerido. Cada campo tem **copiar** para colar no KDP. Detalhes em [Anúncio e SEO](06-listing-and-seo.md).
 
 ## 7. Aba Revisão
 
@@ -95,6 +95,6 @@ Antes de exportar, passe item por item e clique em **Marcar como revisado**. Sã
 1. Leia a **pré-checagem** e resolva os itens vermelhos.
 2. **PDF do miolo** e **PDF da capa**: os arquivos ficam em `exports/` e abrem em nova aba.
 3. Abra os PDFs e confira página por página.
-4. Siga o **checklist** e o guia [Publicar no KDP](05-publicar-no-kdp.md).
+4. Siga o **checklist** e o guia [Publicar no KDP](05-publishing-on-kdp.md).
 
 > Se você mudar páginas depois de exportar a capa, **exporte a capa de novo**: a largura da lombada depende do nº de páginas.

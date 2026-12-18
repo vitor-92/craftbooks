@@ -25,7 +25,7 @@ No KDP: **Bookshelf › + Create › Paperback**. São 3 telas.
 | **Publishing Rights** | *I own the copyright and I hold the necessary publishing rights* |
 | **Primary audience** | marque *sexually explicit = No*. Informe a **reading age** (ex.: 4–8) |
 | **Primary marketplace** | Amazon.com |
-| **Categories** | escolha até 3 (veja [Anúncio e SEO](06-anuncio-e-seo.md)) |
+| **Categories** | escolha até 3 (veja [Anúncio e SEO](06-listing-and-seo.md)) |
 | **Keywords** | 7 caixas, uma frase por caixa |
 | **Release** | *Publish now* |
 | **Low-content book** | **não marque** (livro de colorir ilustrado não é low-content) |
@@ -96,7 +96,7 @@ Clique em **Save and Continue**.
 - Status **In review**. A aprovação leva até **72 horas**, geralmente menos.
 - Se reprovado, o KDP manda e-mail explicando. Corrija e reenvie.
 - Status **Live**: o livro aparece na amazon.com. Pode levar mais algumas horas para o *Look Inside* e a busca indexarem.
-- Siga para [Pós-lançamento e marketing](09-pos-lancamento-e-marketing.md).
+- Siga para [Pós-lançamento e marketing](09-post-launch-and-marketing.md).
 
 ## Atualizar um livro já publicado
 

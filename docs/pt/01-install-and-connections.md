@@ -65,7 +65,7 @@ Faça backup da pasta `data/`. Ela não vai para o git.
 
 A EveryGen dá acesso a vários modelos de imagem (GPT Image, Nano Banana, Seedream…) cobrando **créditos**. Só funciona via MCP com login OAuth, e o app a usa através do Claude Code. Para ativar:
 
-1. Instale o MCP (já está feito nesta máquina):
+1. Instale o MCP (configuração feita uma vez só):
    ```bash
    claude mcp add --scope user --transport http everygen https://everygen-ai.com/api/mcp
    ```

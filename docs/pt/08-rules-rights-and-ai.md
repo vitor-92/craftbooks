@@ -46,7 +46,7 @@ Há relatos de **contas KDP de livros de colorir encerradas** por causa de marca
 
 ## Conteúdo gerado por IA
 
-- **Declare** no KDP (tela *Content*): imagens geradas por IA = *AI-generated*. Veja [Publicar no KDP](05-publicar-no-kdp.md).
+- **Declare** no KDP (tela *Content*): imagens geradas por IA = *AI-generated*. Veja [Publicar no KDP](05-publishing-on-kdp.md).
 - A página de copyright gerada pelo app já diz: *"Illustrations were created with the assistance of AI tools and curated by the author."*
 - Licença de uso: pelos termos da OpenAI, o conteúdo gerado (output) pertence a você e pode ser usado comercialmente, desde que respeite as políticas de uso. Se usar a EveryGen, confira se o seu plano inclui uso comercial (os planos pagos incluem). Guarde comprovante do plano ativo na época da geração.
 - Nos EUA, imagens puramente geradas por IA podem **não ter proteção de copyright**. Sua contribuição criativa (seleção, organização, edição, textos) agrega proteção. Na prática: outros podem copiar desenhos 100% IA, então sua vantagem está na **curadoria, marca e capa**.

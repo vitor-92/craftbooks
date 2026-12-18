@@ -46,7 +46,7 @@ O KDP mostra isso na tela de preço: *"List prices at $9.99 or more earn 60% roy
 ## Impostos sobre os royalties
 
 - Vendas nos EUA, residente no Brasil: **30% retidos** na fonte (sem tratado). Royalty de US$ 3,15 vira cerca de **US$ 2,20** líquido.
-- Ainda pode haver imposto no Brasil (carnê-leão ou empresa). Veja [Conta KDP e impostos](03-conta-kdp-e-impostos.md) e um contador.
+- Ainda pode haver imposto no Brasil (carnê-leão ou empresa). Veja [Conta KDP e impostos](03-kdp-account-and-taxes.md) e um contador.
 
 ## Custos do lado de cá
 

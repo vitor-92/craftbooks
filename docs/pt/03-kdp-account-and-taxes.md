@@ -40,4 +40,4 @@ Obrigatória para publicar e receber.
 
 ## Próximo
 
-[Especificações técnicas do KDP](04-especificacoes-kdp.md)
+[Especificações técnicas do KDP](04-kdp-specifications.md)

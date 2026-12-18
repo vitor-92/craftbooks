@@ -36,15 +36,15 @@ Servidor local (Node)  ──►  PDFs KDP (miolo + capa)
 
 ## Ordem de leitura do guia
 
-1. [Instalação e conexões](01-instalacao-e-conexoes.md): rodar o app e conferir Codex/Claude. Faça **uma vez**.
-2. [Criando um livro na plataforma](02-criando-um-livro.md)
-3. [Conta KDP, impostos e pagamento](03-conta-kdp-e-impostos.md): faça **uma vez**, antes do primeiro livro.
-4. [Especificações técnicas do KDP](04-especificacoes-kdp.md)
-5. [Publicar no KDP, tela por tela](05-publicar-no-kdp.md)
-6. [Anúncio e SEO](06-anuncio-e-seo.md)
-7. [Preços e royalties](07-precos-e-royalties.md)
-8. [Regras, direitos autorais e IA](08-regras-direitos-e-ia.md): **leia antes de publicar**.
-9. [Pós-lançamento e marketing](09-pos-lancamento-e-marketing.md)
+1. [Instalação e conexões](01-install-and-connections.md): rodar o app e conferir Codex/Claude. Faça **uma vez**.
+2. [Criando um livro na plataforma](02-creating-a-book.md)
+3. [Conta KDP, impostos e pagamento](03-kdp-account-and-taxes.md): faça **uma vez**, antes do primeiro livro.
+4. [Especificações técnicas do KDP](04-kdp-specifications.md)
+5. [Publicar no KDP, tela por tela](05-publishing-on-kdp.md)
+6. [Anúncio e SEO](06-listing-and-seo.md)
+7. [Preços e royalties](07-pricing-and-royalties.md)
+8. [Regras, direitos autorais e IA](08-rules-rights-and-ai.md): **leia antes de publicar**.
+9. [Pós-lançamento e marketing](09-post-launch-and-marketing.md)
 10. [Checklist final](10-checklist.md)
 
-> Todo o conteúdo **do livro** (páginas, capa, anúncio) sai em **inglês**, porque a venda é na amazon.com. O painel e este guia ficam em português.
+> Todo o conteúdo **do livro** (páginas, capa, anúncio) sai em **inglês**, porque a venda é na amazon.com. O painel e este guia existem em português e inglês (troque em **Config**).
