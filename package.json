@@ -2,6 +2,7 @@
   "name": "colorforge",
   "version": "0.1.0",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "description": "Plataforma local para criar livros de colorir (e outros) com EveryGen AI + Claude e publicar na Amazon KDP",
   "scripts": {
